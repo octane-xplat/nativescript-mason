@@ -10,7 +10,7 @@ const adb=resolve(sdk,'platform-tools/adb'), emulator=resolve(sdk,'emulator/emul
 const avd='elegant-fir-probe';
 const all=process.argv.includes('--all');
 const consumer=process.argv.includes('--consumer');
-const expected=all?27:3;
+const expected=all?28:4;
 function run(cmd,args,timeout=30000) {
   const r=spawnSync(cmd,args,{encoding:'utf8',timeout,maxBuffer:16*1024*1024});
   if(r.error) throw r.error;
@@ -45,7 +45,9 @@ try {
     console.log(result.stdout.trim());
   } else {
   run(adb,['-s',serial,'install','-r','-t',resolve('dist/native/mason-core/android-host/tests/MasonCore-tests.apk')],120000);
-  const text=run(adb,['-s',serial,'shell','am','instrument','-w',...(all?[]:['-e','class','org.nativescript.mason.masonkit.MasonCoreHostInstrumentedTest#smoothCornersUpdateResizeResetAndOwnership,org.nativescript.mason.masonkit.MasonCoreHostInstrumentedTest#smoothCornersOverflowHitRegionsAndClipOwnership,org.nativescript.mason.masonkit.MasonCoreHostInstrumentedTest#smoothCornersRepeatedUpdates']),'org.nativescript.mason.masonkit.test/androidx.test.runner.AndroidJUnitRunner'],240000);
+  const testClass='org.nativescript.mason.masonkit.MasonCoreHostInstrumentedTest';
+  const methods=['smoothCornersUpdateResizeResetAndOwnership','smoothCornersOverflowHitRegionsAndClipOwnership','smoothCornersRepeatedUpdates','smoothCornersPaintWithFocusRing'];
+  const text=run(adb,['-s',serial,'shell','am','instrument','-w',...(all?[]:['-e','class',methods.map(method=>`${testClass}#${method}`).join(',')]),'org.nativescript.mason.masonkit.test/androidx.test.runner.AndroidJUnitRunner'],240000);
   writeFileSync(resolve(output,'instrumentation.log'),text);console.log(text);
   writeFileSync(resolve(output,'timing.log'),run(adb,['-s',serial,'logcat','-d','-s','SmoothCorners:I','*:S']));
   assert.ok(text.includes(`OK (${expected} tests)`));assert.doesNotMatch(text,/FAILURES!!!|INSTRUMENTATION_FAILED/);

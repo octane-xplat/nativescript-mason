@@ -1,5 +1,12 @@
 package org.nativescript.mason.masonkit
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.RenderNode
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -320,4 +327,128 @@ class MasonCoreHostInstrumentedTest {
     }
   }
 
+  @Test
+  fun smoothCornersPaintWithFocusRing() {
+    instrumentation.runOnMainSync {
+      val mason = Mason().apply { setDeviceScale(1f) }
+      val parent = mason.createView(context)
+      val view = mason.createView(context)
+      val child = mason.createView(context)
+      val hidden = org.nativescript.mason.masonkit.enums.Overflow.Hidden
+      parent.addView(view)
+      view.addView(child)
+      child.style.dimensions(240f, 160f)
+      view.style.dimensions(120f, 80f)
+      view.style.border = "2px dashed red"
+      view.style.borderRadius = "8dppx"
+      view.style.overflow = Point(hidden, hidden)
+      val base = "0 4px 6px black"
+      val renderer = view.style.mBorderRenderer
+
+      fun expectedShadowWidths(): List<Float> =
+        view.style.boxShadows.asReversed().map { shadow ->
+          val width = (view.width + shadow.spreadRadius * 2).toInt()
+          (width + kotlin.math.ceil(shadow.blurRadius * 3).toInt() * 2).toFloat()
+        }
+
+      fun capture(hardware: Boolean): PaintTrace {
+        val trace = PaintTrace(hardware)
+        ViewUtils.drawChildrenOutsetShadows(parent, trace)
+        ViewUtils.dispatchDraw(view, trace, view.style) {
+          trace.reachedChildren = true
+        }
+        assertTrue(trace.reachedChildren)
+        assertFalse(trace.clips.isEmpty())
+        assertFalse(renderer.smoothOverflowContains(view, 1f, 1f))
+        assertEquals(android.graphics.Color.RED, trace.borderColor)
+        assertNotNull(trace.border)
+        return trace
+      }
+
+      for (hardware in listOf(false, true)) {
+        view.style.dimensions(120f, 80f)
+        assertTrue(view.style.setSmoothCorners(smoothConfig()))
+        view.style.boxShadow = "0 0 0 3px blue, $base"
+        layout(parent, 300, 200)
+        assertSame(view, child.parent)
+        val ring = view.style.boxShadows.first()
+        val baseShadow = view.style.boxShadows.last()
+        assertEquals(0f, ring.blurRadius)
+        assertTrue(ring.spreadRadius > 0f)
+        assertTrue(baseShadow.blurRadius > 0f)
+        val first = capture(hardware)
+        assertEquals(2, first.shadowWidths.size)
+        assertEquals(expectedShadowWidths(), first.shadowWidths)
+        if (hardware) {
+          val cutout = Path().apply {
+            op(first.shadowCutout!!, renderer.getOuterClipPath(120f, 80f), Path.Op.XOR)
+          }
+          assertTrue(cutout.isEmpty)
+        }
+
+        assertTrue(view.style.setSmoothCorners(smoothConfig(24.0, 4.0)))
+        view.style.boxShadow = "0 0 0 5px green, $base"
+        val changed = capture(hardware)
+        assertEquals(expectedShadowWidths(), changed.shadowWidths)
+        assertTrue(changed.shadowWidths.last() > first.shadowWidths.last())
+        assertEquals(first.shadowWidths.first(), changed.shadowWidths.first())
+        // The border trace is a dashed stroke centerline. Compare its command stream.
+        assertFalse(first.border!!.approximate(0.01f).contentEquals(changed.border!!.approximate(0.01f)))
+
+        view.style.dimensions(90f, 60f)
+        layout(parent, 300, 200)
+        val resized = capture(hardware).shadowWidths
+        assertEquals(expectedShadowWidths(), resized)
+        assertTrue(resized.last() < changed.shadowWidths.last())
+        view.style.boxShadow = base
+        assertEquals(listOf(resized.first()), capture(hardware).shadowWidths)
+        assertEquals(baseShadow, view.style.boxShadows.single())
+
+        assertTrue(view.style.setSmoothCorners(null))
+        renderer.updateCache(90f, 60f)
+        assertEquals(8f, renderer.uniformRadius(90f, 60f), 0.01f)
+        view.style.boxShadow = "none"
+        val cleared = PaintTrace(hardware)
+        ViewUtils.drawChildrenOutsetShadows(parent, cleared)
+        assertTrue(cleared.shadowWidths.isEmpty())
+
+      }
+    }
+  }
+
+  // Record paths and draw calls without sampling raster output.
+  private class PaintTrace(private val hardware: Boolean) : Canvas() {
+    val shadowWidths = mutableListOf<Float>()
+    val clips = mutableListOf<Path>()
+    var shadowCutout: Path? = null
+    var border: Path? = null
+    var borderColor = 0
+    var reachedChildren = false
+
+    override fun isHardwareAccelerated(): Boolean = hardware
+
+    override fun drawRenderNode(node: RenderNode) {
+      assertTrue(node.hasDisplayList())
+      shadowWidths.add(node.width.toFloat())
+    }
+
+    override fun drawBitmap(bitmap: Bitmap, src: Rect?, dst: RectF, paint: Paint?) {
+      shadowWidths.add(dst.width())
+    }
+
+    override fun clipOutPath(path: Path): Boolean {
+      shadowCutout = Path(path)
+      return true
+    }
+
+    override fun clipPath(path: Path): Boolean {
+      clips.add(Path(path))
+      return true
+    }
+
+    override fun drawPath(path: Path, paint: Paint) {
+      border = Path(path)
+      borderColor = paint.color
+    }
+  }
 }
