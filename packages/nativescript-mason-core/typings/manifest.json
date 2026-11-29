@@ -1,6 +1,6 @@
 {
-  "androidHostSha256": "c49e1546e5d36e2f86ba3c8386667cd7324f91f062836d61a6ec4db29cbee9f0",
-  "iosHostSha256": "c9eab85c58182d8be7f0f4e9b531c9513b2eeea42464df0dff756cc720983c20",
+  "androidHostSha256": "b3f85a440f7c67dd5971ff17c9700d7d6424085f248a20f31b66f00141c9a762",
+  "iosHostSha256": "0b4c8cdcfdb046ab90ca55676187912ac17c65c1db08ccf5d7df85fd2527f9cf",
   "androidGenerator": {
     "sdk": "9.1.1",
     "jarSha256": "93d6ed1a4a09f2a33c09f41a323f1a36e14cbf18842211565083db71ad84ab44",
