@@ -22,6 +22,7 @@ pub use taffy::Overflow;
 mod layout_cache;
 mod node;
 mod pass_lock;
+pub mod prepared_text;
 
 #[cfg(target_vendor = "apple")]
 use crate::node::AppleNode;
@@ -571,9 +572,47 @@ impl Mason {
         }
         if let Some(n) = self.0.nodes_mut().get_mut(node) {
             n.has_measure = has_measure;
+            n.measures_with_text_engine = false;
         }
         // measure fn changed; invalidate cached layout
         self.0.mark_dirty(node);
+    }
+
+    #[cfg(target_os = "android")]
+    #[track_caller]
+    pub fn set_text_engine_measure(&mut self, node: Id, measure: jni::sys::jint) {
+        self.set_measure(node, measure);
+        if let Some(n) = self.0.nodes_mut().get_mut(node) {
+            n.measures_with_text_engine = true;
+        }
+    }
+
+    /// Measures the node from `text` instead of its JVM measure, or from the JVM measure again
+    /// when `text` is `None`. Takes the node data's write lock, so never call it during a compute.
+    #[cfg(target_os = "android")]
+    pub fn set_prepared_text(&mut self, node: Id, text: Option<prepared_text::PreparedText>) {
+        if let Some(nd) = self.0.node_data_mut().get_mut(node) {
+            // A node with inline segments lays out from them, and segments the JVM measure sent
+            // for earlier content can name children since removed.
+            if text.is_some() {
+                nd.inline_segments.get_mut().clear();
+            }
+            nd.prepared_text = text.map(std::sync::Arc::new);
+        }
+        self.0.mark_dirty(node);
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn prepared_text_drawn_layout(
+        &self,
+        node: Id,
+        content_width: f32,
+        view_width: f32,
+        width_from_parent: bool,
+    ) -> Option<prepared_text::DrawnLayout> {
+        let nodes = self.0.node_data();
+        let text = nodes.get(node)?.prepared_text.as_ref()?;
+        Some(text.drawn_layout(content_width, view_width, width_from_parent))
     }
 
     /// Alias for [`set_measure`]; kept for ABI compatibility.

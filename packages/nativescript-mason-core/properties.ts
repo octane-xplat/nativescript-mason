@@ -2658,7 +2658,7 @@ const TextDecorationParse = makeParser<string>(makeValidator('none', 'underline'
 // core owns `font-family` (through its Font shorthand), so extend its
 // valueChanged to keep core's Font state and forward the family to the mason
 // style helper, which performs the real native font lookup on mobile.
-// Windows keeps core's handling alone: its fontInternal setNative resolves app fonts.
+// Windows and Linux keep core's handling alone: their fontInternal setNative resolves app fonts.
 if (!(__WINDOWS__ || __LINUX__)) {
   coreFontFamilyProperty.overrideHandlers({
     name: coreFontFamilyProperty.name,

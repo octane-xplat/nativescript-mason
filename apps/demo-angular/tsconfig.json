@@ -4,6 +4,7 @@
     "paths": {
       "~/*": ["src/*"],
       "@demo/shared": ["tools/demo/index.ts"],
+      "@demo/shared/*": ["tools/demo/*"],
       "@octane-xplat/*": ["../../dist/packages/*"],
       "@octane-xplat/nativescript-masonkit": ["../../packages/nativescript-masonkit/index.d.ts"],
       "@octane-xplat/nativescript-masonkit/angular": ["../../packages/nativescript-masonkit/angular/index.ts"],

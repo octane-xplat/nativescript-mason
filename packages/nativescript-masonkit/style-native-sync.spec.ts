@@ -21,8 +21,14 @@ if (__WINDOWS__) {
 
 function foreignStyle() {
   const sync = vi.fn();
+  const setGridArea = vi.fn();
+  const appleStyle = {
+    set gridArea(value: string) {
+      setGridArea(value);
+    },
+  };
   const write = vi.fn();
-  const native = __WINDOWS__ ? { __native_ptr: 0x1234 } : __ANDROID__ ? {} : { mason_syncStyleParts: sync };
+  const native = __WINDOWS__ ? { __native_ptr: 0x1234 } : __ANDROID__ ? { style: appleStyle } : { mason_syncStyleParts: sync, style: appleStyle };
   if (__WINDOWS__) {
     windowsSync = sync;
     windowsWrite = write;
@@ -33,6 +39,12 @@ function foreignStyle() {
         mason: {
           masonkit: {
             Mason: { getShared: () => ({ syncStyleParts: sync }) },
+            NodeHelper: {
+              getShared: () => ({
+                setGridArea: (view: { style: { gridArea: string } }, value: string) => { view.style.gridArea = value; },
+                getBorderRadius: (view: { style: { borderRadius: string } }) => view.style.borderRadius,
+              }),
+            },
           },
         },
       },
@@ -40,9 +52,10 @@ function foreignStyle() {
   }
   const { style: value } = styleUnderTest();
   const style = value as any;
+  style.inBatch = false;
   style.nativeView = native;
   style.view_ = { android: native, ios: native, windows: native };
-  return { style, sync, native, write };
+  return { style, sync, native, write, setGridArea };
 }
 
 function args(native: object, words: number[]) {
@@ -74,6 +87,33 @@ describe('native style dispatch for ordinary views', () => {
       style.height = 43;
     });
     expect(sync).toHaveBeenCalledTimes(2);
+  });
+
+  it.runIf(__ANDROID__ || __APPLE__)('syncs foreign grid placement and its reset after the native string writes', async () => {
+    const { style, sync, native, setGridArea } = foreignStyle();
+
+    style.gridArea = 'auto / 3 / auto / auto';
+    await Promise.resolve();
+    expect(setGridArea).toHaveBeenLastCalledWith('auto / 3 / auto / auto');
+    expect(sync).toHaveBeenCalledExactlyOnceWith(...args(native, [0, 0, 0, 0]));
+    expect(setGridArea).toHaveBeenCalledBefore(sync);
+
+    setGridArea.mockClear();
+    sync.mockClear();
+    style.gridArea = 'auto / auto / auto / auto';
+    await Promise.resolve();
+    expect(setGridArea).toHaveBeenLastCalledWith('auto / auto / auto / auto');
+    expect(sync).toHaveBeenCalledExactlyOnceWith(...args(native, [0, 0, 0, 0]));
+    expect(setGridArea).toHaveBeenCalledBefore(sync);
+
+    style.width = 31;
+    await Promise.resolve();
+    sync.mockClear();
+    style.width = 42;
+    style.width = 31;
+    style.gridArea = 'auto / 3 / auto / auto';
+    await Promise.resolve();
+    expect(sync).toHaveBeenCalledExactlyOnceWith(...args(native, [1 << 20, 0, 0, 0]));
   });
 
   it.runIf(__ANDROID__)('syncs Mason views directly without fetching the native singleton', () => {
@@ -114,11 +154,7 @@ describe('native style dispatch for ordinary views', () => {
     const css = { borderRadius: '' };
     const scale = __ANDROID__ ? displayDensity() : 1;
     Reflect.set(style, 'nativeView', { style: css });
-    if (__ANDROID__) {
-      vi.stubGlobal('org', { nativescript: { mason: { masonkit: {
-        NodeHelper: { getShared: () => ({ getBorderRadius: () => css.borderRadius }) },
-      } } } });
-    }
+    if (__ANDROID__) foreignStyle();
     for (const corner of ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_RIGHT', 'BOTTOM_LEFT']) {
       for (const axis of ['X', 'Y']) {
         view.setFloat32(styleKey(`BORDER_RADIUS_${corner}_${axis}_VALUE`), 40 * scale, true);

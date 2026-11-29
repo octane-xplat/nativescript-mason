@@ -30,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
+import androidx.core.widget.CompoundButtonCompat
 import org.nativescript.mason.masonkit.enums.Display
 import org.nativescript.mason.masonkit.enums.TextAlign
 import org.nativescript.mason.masonkit.events.Event
@@ -86,6 +87,7 @@ class Input @JvmOverloads constructor(
 
   // The mask and clip-path cover the whole draw: own box, content and children (see Mask.kt).
   override fun draw(canvas: Canvas) {
+    if (type == Type.Hidden) return
     val save = beginMask(this, style, canvas)
     super.draw(canvas)
     endMask(style, canvas, save)
@@ -160,6 +162,7 @@ class Input @JvmOverloads constructor(
       textSize = style.fontSize.toFloat()
       setHorizontallyScrolling(true)
       setPadding(0, 0, 0, 0)
+      includeFontPadding = false
       background = null
       ellipsize = null
       inputType =
@@ -542,7 +545,7 @@ class Input @JvmOverloads constructor(
 
 
   enum class Type {
-    Text, Button, Checkbox, Email, Password, Date, Radio, Number, Range, Tel, Url, Color, File, Submit, Search, Time, DatetimeLocal, Month, Week, Reset
+    Text, Button, Checkbox, Email, Password, Date, Radio, Number, Range, Tel, Url, Color, File, Submit, Search, Time, DatetimeLocal, Month, Week, Reset, Hidden
   }
 
   /** CSS `appearance`. */
@@ -648,11 +651,40 @@ class Input @JvmOverloads constructor(
     }
   }
 
+  private var hiddenValue: String = ""
+  private var displayBeforeHidden: Display? = null
+  private var enforcingHiddenDisplay = false
+
+  internal fun interceptDisplayWhileHidden(value: Display): Boolean {
+    if (type != Type.Hidden || enforcingHiddenDisplay) return false
+    displayBeforeHidden = value
+    return true
+  }
+
+  internal fun enforceHiddenDisplay() {
+    if (type != Type.Hidden || enforcingHiddenDisplay) return
+    val current = node.style.display
+    displayBeforeHidden = current
+    if (current != Display.None) {
+      enforcingHiddenDisplay = true
+      try {
+        node.style.display = Display.None
+      } finally {
+        enforcingHiddenDisplay = false
+      }
+    }
+  }
+
   /** [previous] is null on construction. */
   private fun setupType(previous: Type? = null) {
     if (previous != null) {
       removeAllViews()
       style.inBatch = true
+    }
+    if (previous == Type.Hidden && type != Type.Hidden) {
+      node.style.display = displayBeforeHidden ?: Display.InlineBlock
+      displayBeforeHidden = null
+      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
     val kindChanged = if (previous == null) type.uaStyle != UaStyle.Bare else previous.uaStyle != type.uaStyle
     if (kindChanged) {
@@ -756,6 +788,22 @@ class Input @JvmOverloads constructor(
       Type.File -> {
         addView(fileInput)
       }
+
+      Type.Hidden -> {
+        if (previous != Type.Hidden) {
+          displayBeforeHidden = if (previous == null) Display.InlineBlock else node.style.display
+        }
+        enforcingHiddenDisplay = true
+        try {
+          node.style.display = Display.None
+        } finally {
+          enforcingHiddenDisplay = false
+        }
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        if (hasFocus()) {
+          clearFocus()
+        }
+      }
     }
     syncChildrenEnabled()
     style.inBatch = false
@@ -856,6 +904,7 @@ class Input @JvmOverloads constructor(
         Type.Week -> {}
         Type.Color -> {}
         Type.File -> {}
+        Type.Hidden -> {}
       }
     }
 
@@ -959,6 +1008,10 @@ class Input @JvmOverloads constructor(
           }
           fileInput.labelText = value
         }
+
+        Type.Hidden -> {
+          hiddenValue = value
+        }
       }
     }
     get() {
@@ -992,6 +1045,8 @@ class Input @JvmOverloads constructor(
         Type.File -> {
           fileInput.labelText
         }
+
+        Type.Hidden -> hiddenValue
       }
     }
 
@@ -1213,6 +1268,8 @@ class Input @JvmOverloads constructor(
         )
         fileInput.layout(l, t, r, b)
       }
+
+      Type.Hidden -> {}
     }
   }
 
@@ -1220,6 +1277,9 @@ class Input @JvmOverloads constructor(
     knownWidth: Float, knownHeight: Float,
     availableWidth: Float, availableHeight: Float
   ): Long {
+    if (type == Type.Hidden) {
+      return MeasureOutput.make(0f, 0f)
+    }
     var sizeWidth = 300f
     var sizeHeight = 150f
 
@@ -1232,7 +1292,9 @@ class Input @JvmOverloads constructor(
           24F,
           resources.displayMetrics
         )
-        sizeWidth = dim
+        val drawableWidth =
+          CompoundButtonCompat.getButtonDrawable(checkBoxInput)?.intrinsicWidth ?: 0
+        sizeWidth = max(dim, drawableWidth.toFloat())
         sizeHeight = dim
       }
 
@@ -1247,7 +1309,9 @@ class Input @JvmOverloads constructor(
           24F,
           resources.displayMetrics
         )
-        sizeWidth = width
+        val drawableWidth =
+          CompoundButtonCompat.getButtonDrawable(radioInput)?.intrinsicWidth ?: 0
+        sizeWidth = max(width, drawableWidth.toFloat())
         sizeHeight = height
       }
 
@@ -1291,8 +1355,8 @@ class Input @JvmOverloads constructor(
       }
 
       else -> {
-        // style.paint is fixed at the default size for non-text views.
-        fontScale = style.resolvedFontSize.toFloat() / Constants.DEFAULT_FONT_SIZE
+        // style.paint keeps the default size for non-text views, scaled by the system font scale.
+        fontScale = style.resolvedFontSize.toFloat() * resources.displayMetrics.density / style.paint.textSize
         ch = style.paint.measureText("0") * fontScale
       }
     }
@@ -1376,6 +1440,8 @@ class Input @JvmOverloads constructor(
           syncTextStyle(fileInput.fileLabel.text.toString(), fileInput.fileLabel)
         }
       }
+
+      Type.Hidden -> {}
     }
   }
 }

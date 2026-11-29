@@ -3521,6 +3521,7 @@ public enum VerticalAlign {
   case Month
   case Week
   case Reset
+  case Hidden
   public var description: Swift::String {
     get
   }

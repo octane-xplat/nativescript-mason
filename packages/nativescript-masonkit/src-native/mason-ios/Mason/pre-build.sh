@@ -132,7 +132,7 @@ for RUST_BUILD_TARGET in $RUST_BUILD_TARGETS; do
   if $IS_VISIONOS; then
     # Tier-3 target: build std from source. Requires the `rust-src` component and a
     # nightly toolchain (rustup component add rust-src; rustup toolchain install nightly).
-    cargo +nightly build -Z build-std=std,panic_abort --manifest-path Cargo.toml --target $RUST_BUILD_TARGET $RUST_BUILD_TYPE -p mason-ios
+    CARGO_UNSTABLE_BUILD_STD=std,panic_abort cargo +nightly build --manifest-path Cargo.toml --target $RUST_BUILD_TARGET $RUST_BUILD_TYPE -p mason-ios
   elif $IS_RELEASE; then
     # export RUSTFLAGS="-Zlocation-detail=none -C panic=abort -Zfmt-debug=none -Zunstable-options -Cpanic=immediate-abort"
     cargo build  --manifest-path Cargo.toml --target $RUST_BUILD_TARGET $RUST_BUILD_TYPE -p mason-ios

@@ -6,6 +6,7 @@
     "paths": {
       "~/*": ["app/*"],
       "@demo/shared": ["../../tools/demo/index.ts"],
+      "@demo/shared/*": ["../../tools/demo/*"],
       "@octane-xplat/nativescript-masonkit": ["../../dist/packages/nativescript-masonkit"],
       "@octane-xplat/nativescript-masonkit/web": ["../../dist/packages/nativescript-masonkit/web"],
       "@octane-xplat/nativescript-masonkit/elements": ["../../dist/packages/nativescript-masonkit/elements"],
