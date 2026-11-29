@@ -3,6 +3,8 @@ package org.nativescript.mason.masonkit
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
 import android.util.AttributeSet
 import android.view.FocusFinder
 import android.view.KeyEvent
@@ -12,6 +14,8 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewDebug.ExportedProperty
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.AnimationUtils
 import android.widget.EdgeEffect
 import android.widget.FrameLayout
@@ -21,6 +25,8 @@ import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.NestedScrollingParent3
 import androidx.core.view.NestedScrollingParentHelper
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat as Action
 import androidx.core.widget.EdgeEffectCompat
 import androidx.core.view.isEmpty
 import androidx.core.view.isNotEmpty
@@ -222,6 +228,96 @@ open class TwoDScrollView : FrameLayout, NestedScrollingChild3, NestedScrollingP
   internal val maxScrollX: Int get() = if (enableScrollX) getScrollRangeX() else 0
   internal val maxScrollY: Int get() = if (enableScrollY) getScrollRangeY() else 0
 
+  private val viewportWidth: Int get() = width - paddingLeft - paddingRight
+  private val viewportHeight: Int get() = height - paddingTop - paddingBottom
+
+  private val accessibilityRangeX: Int get() = if (childCount > 0 && viewportWidth > 0) maxScrollX else 0
+  private val accessibilityRangeY: Int get() = if (childCount > 0 && viewportHeight > 0) maxScrollY else 0
+
+  // Forward/backward use the vertical axis when available. On a horizontal-only
+  // scroller, forward follows the reading direction (including vertical-rl).
+  private val accessibilityForwardIsLeft: Boolean
+    get() = scrollsFromRight || layoutDirection == LAYOUT_DIRECTION_RTL
+
+  override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+    super.onInitializeAccessibilityNodeInfo(info)
+    val rangeX = accessibilityRangeX
+    val rangeY = accessibilityRangeY
+    info.isScrollable = rangeX > 0 || rangeY > 0
+    if (!info.isScrollable || !isEnabled) return
+
+    val left = rangeX > 0 && scrollX > 0
+    val right = rangeX > 0 && scrollX < rangeX
+    val up = rangeY > 0 && scrollY > 0
+    val down = rangeY > 0 && scrollY < rangeY
+    val forward = if (rangeY > 0) down else if (accessibilityForwardIsLeft) left else right
+    val backward = if (rangeY > 0) up else if (accessibilityForwardIsLeft) right else left
+    val compat = AccessibilityNodeInfoCompat.wrap(info)
+    if (forward) compat.addAction(Action.ACTION_SCROLL_FORWARD)
+    if (backward) compat.addAction(Action.ACTION_SCROLL_BACKWARD)
+    if (Build.VERSION.SDK_INT >= 23) {
+      if (left) compat.addAction(Action.ACTION_SCROLL_LEFT)
+      if (right) compat.addAction(Action.ACTION_SCROLL_RIGHT)
+      if (up) compat.addAction(Action.ACTION_SCROLL_UP)
+      if (down) compat.addAction(Action.ACTION_SCROLL_DOWN)
+    }
+    if (Build.VERSION.SDK_INT >= 29) {
+      if (left) compat.addAction(Action.ACTION_PAGE_LEFT)
+      if (right) compat.addAction(Action.ACTION_PAGE_RIGHT)
+      if (up) compat.addAction(Action.ACTION_PAGE_UP)
+      if (down) compat.addAction(Action.ACTION_PAGE_DOWN)
+    }
+  }
+
+  override fun onInitializeAccessibilityEvent(event: AccessibilityEvent) {
+    super.onInitializeAccessibilityEvent(event)
+    val rangeX = accessibilityRangeX
+    val rangeY = accessibilityRangeY
+    event.isScrollable = rangeX > 0 || rangeY > 0
+    event.scrollX = scrollX
+    event.scrollY = scrollY
+    event.maxScrollX = rangeX
+    event.maxScrollY = rangeY
+  }
+
+  override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+    if (super.performAccessibilityAction(action, arguments)) return true
+    if (!isEnabled) return false
+
+    val rangeX = accessibilityRangeX
+    val rangeY = accessibilityRangeY
+    var x = scrollX
+    var y = scrollY
+    when (action) {
+      Action.ACTION_SCROLL_LEFT.id, Action.ACTION_PAGE_LEFT.id -> x -= viewportWidth
+      Action.ACTION_SCROLL_RIGHT.id, Action.ACTION_PAGE_RIGHT.id -> x += viewportWidth
+      Action.ACTION_SCROLL_UP.id, Action.ACTION_PAGE_UP.id -> y -= viewportHeight
+      Action.ACTION_SCROLL_DOWN.id, Action.ACTION_PAGE_DOWN.id -> y += viewportHeight
+      Action.ACTION_SCROLL_FORWARD.id, Action.ACTION_SCROLL_BACKWARD.id -> {
+        val direction = if (action == Action.ACTION_SCROLL_FORWARD.id) 1 else -1
+        if (rangeY > 0) {
+          y += direction * viewportHeight
+        } else {
+          x += (if (accessibilityForwardIsLeft) -direction else direction) * viewportWidth
+        }
+      }
+      else -> return false
+    }
+    if (x != scrollX) {
+      if (rangeX == 0) return false
+      x = x.coerceIn(0, rangeX)
+    }
+    if (y != scrollY) {
+      if (rangeY == 0) return false
+      y = y.coerceIn(0, rangeY)
+    }
+    if (x == scrollX && y == scrollY) return false
+
+    // Apply the action to this viewport through the same offset path as scrollTo().
+    webScrollTo(x, y, smooth = false)
+    return true
+  }
+
   // A finger is down on this view or a fling/smooth scroll is running.
   private var touchActive = false
   internal val isScrollInMotion: Boolean get() = touchActive || scroller?.isFinished == false
@@ -310,10 +406,10 @@ open class TwoDScrollView : FrameLayout, NestedScrollingChild3, NestedScrollingP
   }
 
   private fun getScrollRangeX(): Int =
-    maxOf(scrollContentWidth - (width - paddingLeft - paddingRight), 0)
+    maxOf(scrollContentWidth - viewportWidth, 0)
 
   private fun getScrollRangeY(): Int =
-    maxOf(scrollContentHeight - (height - paddingTop - paddingBottom), 0)
+    maxOf(scrollContentHeight - viewportHeight, 0)
 
   private fun releaseEdgeEffects() {
     val e = edgeEffects ?: return

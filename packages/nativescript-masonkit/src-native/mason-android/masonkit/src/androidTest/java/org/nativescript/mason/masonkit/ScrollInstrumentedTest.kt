@@ -2,9 +2,13 @@ package org.nativescript.mason.masonkit
 
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction as Action
+import android.widget.Button
 import android.widget.FrameLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +25,11 @@ class ScrollInstrumentedTest {
   private class Fixture(val host: FrameLayout, val scroll: Scroll)
 
   // 200x150px viewport over 1000x2000px content: range (800, 1850).
-  private fun withScroll(attach: Boolean = true, block: (ActivityScenario<BenchmarkActivity>, Fixture) -> Unit) {
+  private fun withScroll(
+    attach: Boolean = true,
+    summary: Boolean = false,
+    block: (ActivityScenario<BenchmarkActivity>, Fixture) -> Unit
+  ) {
     ActivityScenario.launch(BenchmarkActivity::class.java).use { scenario ->
       lateinit var fixture: Fixture
       scenario.onActivity { activity ->
@@ -35,7 +43,15 @@ class ScrollInstrumentedTest {
         child.setSize(1000f, 2000f)
         child.style.flexShrink = 0f
         scroll.addView(child)
-        if (attach) host.addView(scroll, FrameLayout.LayoutParams(200, 150))
+        if (summary) {
+          val details = mason.createView(activity)
+          Details.setRole(details, Details.DETAILS)
+          Details.setRole(scroll, Details.SUMMARY)
+          details.addView(scroll)
+          host.addView(details, FrameLayout.LayoutParams(200, 150))
+        } else if (attach) {
+          host.addView(scroll, FrameLayout.LayoutParams(200, 150))
+        }
         fixture = Fixture(host, scroll)
       }
       instr.waitForIdleSync()
@@ -49,6 +65,118 @@ class ScrollInstrumentedTest {
     var n = 0
     val id = scroll.addEventListener(type) { n++ }
     return Pair({ n }, id)
+  }
+
+  private val scrollActions = setOf(
+    Action.ACTION_SCROLL_FORWARD, Action.ACTION_SCROLL_BACKWARD,
+    Action.ACTION_SCROLL_UP, Action.ACTION_SCROLL_DOWN, Action.ACTION_SCROLL_LEFT, Action.ACTION_SCROLL_RIGHT,
+    Action.ACTION_PAGE_UP, Action.ACTION_PAGE_DOWN, Action.ACTION_PAGE_LEFT, Action.ACTION_PAGE_RIGHT
+  )
+
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun accessibilityActionsFollowBothAxesAndStopAtEdges() = withScroll { _, f ->
+    main {
+      val scroll = f.scroll
+      val start = scroll.createAccessibilityNodeInfo()
+      assertTrue(start.isScrollable)
+      assertEquals(
+        setOf(Action.ACTION_SCROLL_FORWARD, Action.ACTION_SCROLL_DOWN, Action.ACTION_PAGE_DOWN,
+          Action.ACTION_SCROLL_RIGHT, Action.ACTION_PAGE_RIGHT),
+        start.actionList.toSet().intersect(scrollActions)
+      )
+      assertFalse(scroll.performAccessibilityAction(Action.ACTION_SCROLL_UP.id, null))
+      assertFalse(scroll.performAccessibilityAction(Action.ACTION_PAGE_LEFT.id, null))
+
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_SCROLL_RIGHT.id, null))
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_PAGE_DOWN.id, null))
+      assertEquals(200, scroll.scrollX)
+      assertEquals(150, scroll.scrollY)
+      assertEquals(scrollActions, scroll.createAccessibilityNodeInfo().actionList.toSet().intersect(scrollActions))
+
+      val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_SCROLLED)
+      scroll.onInitializeAccessibilityEvent(event)
+      assertTrue(event.isScrollable)
+      assertEquals(200, event.scrollX)
+      assertEquals(150, event.scrollY)
+      assertEquals(800, event.maxScrollX)
+      assertEquals(1850, event.maxScrollY)
+
+      scroll.scrollTo(775, 1825)
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_PAGE_RIGHT.id, null))
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_SCROLL_FORWARD.id, null))
+      assertEquals(800, scroll.scrollX)
+      assertEquals(1850, scroll.scrollY)
+      val end = scroll.createAccessibilityNodeInfo()
+      assertTrue(end.isScrollable)
+      assertEquals(
+        setOf(Action.ACTION_SCROLL_BACKWARD, Action.ACTION_SCROLL_UP, Action.ACTION_PAGE_UP,
+          Action.ACTION_SCROLL_LEFT, Action.ACTION_PAGE_LEFT),
+        end.actionList.toSet().intersect(scrollActions)
+      )
+      assertFalse(scroll.performAccessibilityAction(Action.ACTION_SCROLL_FORWARD.id, null))
+      assertFalse(scroll.performAccessibilityAction(Action.ACTION_PAGE_RIGHT.id, null))
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_SCROLL_BACKWARD.id, null))
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_PAGE_LEFT.id, null))
+      assertEquals(600, scroll.scrollX)
+      assertEquals(1700, scroll.scrollY)
+    }
+  }
+
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun accessibilityUsesHorizontalRangeThenDropsActionsWhenContentFits() = withScroll { _, f ->
+    val scroll = f.scroll
+    main { scroll.configure { it.overflow = Point(Overflow.Scroll, Overflow.Hidden) } }
+    instr.waitForIdleSync()
+    main {
+      assertTrue(scroll.createAccessibilityNodeInfo().isScrollable)
+      assertFalse(scroll.performAccessibilityAction(Action.ACTION_SCROLL_DOWN.id, null))
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_SCROLL_FORWARD.id, null))
+      assertEquals(200, scroll.scrollX)
+      assertEquals(0, scroll.scrollY)
+      scroll.scrollTo(0, 0)
+      scroll.isEnabled = false
+      assertTrue(scroll.createAccessibilityNodeInfo().actionList.none { it in scrollActions })
+      assertFalse(scroll.performAccessibilityAction(Action.ACTION_SCROLL_FORWARD.id, null))
+      scroll.isEnabled = true
+      (scroll.getChildAt(0) as View).setSize(200f, 150f)
+    }
+    instr.waitForIdleSync()
+    main {
+      val fits = scroll.createAccessibilityNodeInfo()
+      assertFalse(fits.isScrollable)
+      assertTrue(fits.actionList.none { it in scrollActions })
+      scrollActions.forEach { assertFalse(scroll.performAccessibilityAction(it.id, null)) }
+      assertEquals(0, scroll.scrollX)
+      assertEquals(0, scroll.scrollY)
+    }
+  }
+
+  @Test
+  @SdkSuppress(minSdkVersion = 29)
+  fun overflowingSummaryKeepsItsDisclosureAndScrollActions() = withScroll(summary = true) { _, f ->
+    main {
+      val scroll = f.scroll
+      val details = (scroll.parent as Element).node
+      val closed = scroll.createAccessibilityNodeInfo()
+      assertEquals(Button::class.java.name, closed.className)
+      assertTrue(closed.isClickable)
+      assertTrue(closed.isScrollable)
+      assertTrue(Action.ACTION_EXPAND in closed.actionList)
+      assertTrue(Action.ACTION_SCROLL_DOWN in closed.actionList)
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_SCROLL_DOWN.id, null))
+      assertEquals(150, scroll.scrollY)
+      assertFalse(details.detailsOpen)
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_EXPAND.id, null))
+      val open = scroll.createAccessibilityNodeInfo()
+      assertEquals(Button::class.java.name, open.className)
+      assertTrue(open.isScrollable)
+      assertTrue(Action.ACTION_COLLAPSE in open.actionList)
+      assertFalse(Action.ACTION_EXPAND in open.actionList)
+      assertTrue(scroll.performAccessibilityAction(Action.ACTION_COLLAPSE.id, null))
+      assertFalse(details.detailsOpen)
+    }
   }
 
   @Test
