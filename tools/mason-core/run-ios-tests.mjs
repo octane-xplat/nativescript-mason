@@ -21,12 +21,12 @@ if (!physical && (!selected || (!override && selected.name !== 'Mason core extra
 const fullBaseline = process.argv.includes('--full-baseline');
 const materialOnly = process.argv.includes('--material');
 const smoothOnly = process.argv.includes('--smooth-corners');
-const smoothTests = ['test_coreSmoothCornersUpdateResizeResetAndOwnership', 'test_coreSmoothCornersOverflowHitRegionsAndMaskComposition', 'test_coreSmoothCornersRepeatedUpdatesAndDisposal'];
+const smoothTests = ['test_coreSmoothCornersUpdateResizeResetAndOwnership', 'test_coreSmoothCornersOverflowHitRegionsAndMaskComposition', 'test_coreSmoothCornersRepeatedUpdatesAndDisposal', 'test_coreSmoothCornersPaintWithFocusRing'];
 if (physical && (fullBaseline || materialOnly)) throw new Error('Physical execution currently supports the core test suite only.');
 if (fullBaseline && materialOnly) throw new Error('Choose the full baseline or material tests.');
 const materialTests = ['test_coreMaterialHostsOneFlexBoxAndNativeChildren', 'test_coreMaterialIndexedInsertionRemovalAndReplacement', 'test_coreMaterialGridBoxInsetsResizeAndIntrinsicMeasurement', 'test_coreMaterialRootKeepsDirectUIKitGroupingHierarchy', 'test_coreMaterialCornersAndOverflowStayOnTheEffectRoot'];
 const baseline = fullBaseline ? JSON.parse(readFileSync(resolve(workspaceRoot, 'tmp/mason-full-ios-baseline/manifest.json'), 'utf8')) : null;
-const expectedTests = smoothOnly ? smoothTests.length : materialOnly ? materialTests.length : (baseline?.testCount ?? 38);
+const expectedTests = smoothOnly ? smoothTests.length : materialOnly ? materialTests.length : (baseline?.testCount ?? 39);
 const products = resolve(workspaceRoot, fullBaseline ? 'tmp/mason-full-ios-derived/Build/Products' : `tmp/mason-core-ios-derived${physical ? '-device' : ''}/Build/Products`);
 const plans = readdirSync(products).filter((name) => name.endsWith('.xctestrun'));
 if (plans.length !== 1) throw new Error('Build the core iOS test bundle first; expected exactly one test plan.');
@@ -34,8 +34,9 @@ const results = resolve(workspaceRoot, fullBaseline ? 'tmp/mason-full-ios-tests'
 mkdirSync(results, { recursive: true });
 const bundle = resolve(results, 'tests.xcresult');
 
+const bootHere = !physical && selected.state !== 'Booted';
 try {
-  if (!physical && selected.state !== 'Booted') run('xcrun', ['simctl', 'boot', device]);
+  if (bootHere) run('xcrun', ['simctl', 'boot', device]);
   if (!physical) run('xcrun', ['simctl', 'bootstatus', device, '-b']);
   const execution = spawnSync('xcodebuild', [
     'test-without-building', '-xctestrun', resolve(products, plans[0]),
@@ -56,5 +57,5 @@ try {
   assert.equal(execution.status, 0, 'Native iOS test execution failed.');
   console.log(`All ${expectedTests} native ${fullBaseline ? 'full baseline' : 'core layout/foreign-view'} tests passed on ${physical ? 'the selected physical iPhone' : 'the dedicated iOS simulator'}.`);
 } finally {
-  if (!physical) run('xcrun', ['simctl', 'shutdown', device]);
+  if (bootHere) run('xcrun', ['simctl', 'shutdown', device]);
 }

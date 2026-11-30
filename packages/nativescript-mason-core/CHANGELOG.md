@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.14 — 2026-11-29
+
+- Paint the first CSS outset shadow on top on Android, matching iOS. Use a
+  zero-blur spread shadow as a smooth focus ring alongside an existing shadow.
+- Verify curved border, content clipping, and layered shadows together on iOS
+  and Android. Refresh both mobile native artifacts.
+- Synchronize visibility for foreign NativeScript views hosted by Mason.
+
 ## 1.0.0-beta.13 — 2026-11-22
 
 - Sync the shared layout engine and native hosts through upstream commit `331b587b`.

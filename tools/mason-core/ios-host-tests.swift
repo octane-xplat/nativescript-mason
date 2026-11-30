@@ -522,4 +522,77 @@ extension CoreLayoutInteropTests {
     }
     XCTAssertNil(released)
   }
+
+  @objc func test_coreSmoothCornersPaintWithFocusRing() throws {
+    let scale = NSCMason.scale
+    let parent = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+    let view = MasonUIView(mason: mason)
+    let child = UIView(frame: CGRect(x: 0, y: 0, width: 240, height: 160))
+    parent.addSubview(view)
+    view.addView(child)
+    view.backgroundColor = .white
+    view.style.border = "2px dashed red"
+    view.style.borderRadius = "8px"
+    view.style.overflow = MasonPoint(.Hidden, .Hidden)
+    let base = "0 4px 6px black"
+    let shadow = view.style.mShadowLayer
+    let renderer = view.style.mBorderRender
+
+    func layout(_ width: Float, _ height: Float) {
+      view.setSize(width * scale, height * scale)
+      view.computeWithSize(width * scale, height * scale)
+    }
+
+    func ringPath(_ expectedWidth: CGFloat) throws -> CGPath {
+      XCTAssertTrue(shadow.superlayer === parent.layer)
+      XCTAssertFalse(shadow.isHidden)
+      let casters = try XCTUnwrap(shadow.sublayers)
+      XCTAssertEqual(casters.count, 2)
+      XCTAssertFalse(casters.contains(where: \.isHidden))
+      XCTAssertGreaterThan(casters.first?.shadowRadius ?? 0, 0)
+      let ring = try XCTUnwrap(casters.last)
+      XCTAssertEqual(ring.shadowRadius, 0)
+      XCTAssertEqual(ring.shadowOffset, .zero)
+      let path = try XCTUnwrap(ring.shadowPath)
+      XCTAssertEqual(path.boundingBoxOfPath.width, expectedWidth, accuracy: 0.01)
+      XCTAssertFalse(path.contains(path.boundingBoxOfPath.origin))
+      XCTAssertTrue(child.superview === view)
+      XCTAssertFalse(MasonStyle.clipPathAllows(view, CGPoint(x: 1, y: 1)))
+      XCTAssertNotNil((view.layer.mask as? CAShapeLayer)?.path)
+      XCTAssertFalse(view.applyLayerPaintIfEligible())
+      XCTAssertTrue(CSSBorderRenderer.sideIsVisible(renderer.top))
+      if case .dashed = renderer.top.style {} else { XCTFail("Expected a dashed style-painted border") }
+      return path
+    }
+
+    XCTAssertTrue(view.style.setSmoothCorners(smoothConfig()))
+    view.style.boxShadow = "0 0 0 3px blue, \(base)"
+    layout(120, 80)
+    let first = try ringPath(126)
+    let mask = (view.layer.mask as? CAShapeLayer)?.path
+
+    XCTAssertTrue(view.style.setSmoothCorners(smoothConfig(24, 4)))
+    layout(120, 80)
+    XCTAssertNotEqual(first, try ringPath(126))
+    XCTAssertNotEqual(mask, (view.layer.mask as? CAShapeLayer)?.path)
+    view.style.boxShadow = "0 0 0 5px green, \(base)"
+    _ = try ringPath(130)
+
+    layout(90, 60)
+    _ = try ringPath(100)
+    view.backgroundColor = .clear
+    XCTAssertTrue(shadow.sublayers?.allSatisfy(\.isHidden) == true)
+    XCTAssertNotNil(shadow.contents, "Transparent hosts use the cleared-out shadow layer")
+    view.backgroundColor = .white
+
+    view.style.boxShadow = base
+    XCTAssertEqual(shadow.sublayers?.count, 1)
+    XCTAssertEqual(shadow.sublayers?.first?.shadowRadius, 3)
+    XCTAssertTrue(view.style.setSmoothCorners(nil))
+    layout(90, 60)
+    XCTAssertEqual(renderer.radius.topLeft.resolved(rect: view.bounds).x, 8, accuracy: 0.01)
+    XCTAssertFalse(shadow.isHidden)
+    view.style.boxShadow = "none"
+    XCTAssertTrue(shadow.isHidden)
+  }
 }
