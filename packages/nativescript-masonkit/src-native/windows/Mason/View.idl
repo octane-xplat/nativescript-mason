@@ -25,5 +25,8 @@ namespace NativeScript.Mason
         Boolean Open;
         // The <details> a summary heads, or null.
         View Details{ get; };
+
+        // Twenty comma-separated doubles, in mason_smooth_corners_path order. Empty clears.
+        Boolean SetSmoothCorners(String values);
     }
 }

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include "BoxShape.h"
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Composition.h>
 
@@ -51,5 +52,7 @@ namespace mason_visual
         // A rounded clip that depends on whether descendants overflow can't be skipped on size alone.
         bool subtreeDependent{ false };
         bool valid{ false };
+        mason_shape::SmoothCorners smoothCorners{};
+        winrt::com_ptr<ID2D1Geometry> smoothOverflow;
     };
 }

@@ -2,6 +2,7 @@
 #include "Events.h"
 #include "Event.h"
 #include "Text.h"
+#include "View.h"
 #include "CssMask.h"
 #include "ScrollHost.h"
 #include <algorithm>
@@ -178,19 +179,25 @@ namespace
         return source;
     }
 
-    // Whether a clip-path on the element or an ancestor leaves out a point in window coordinates.
+    // Whether an authored clip or smooth overflow clip leaves out a window point.
     bool ClippedOut(mux::UIElement const& element, winrt::Windows::Foundation::Point host)
     {
         for (auto cur = element; cur; cur = mux::Media::VisualTreeHelper::GetParent(cur).try_as<mux::UIElement>())
         {
-            if (!mason_cssmask::Find(cur)) continue;
+            auto view = cur.try_as<nsm::View>();
+            const bool cssClip = mason_cssmask::Find(cur) != nullptr;
+            auto* smoothClip = view ? winrt::get_self<nsm::implementation::View>(view)->SmoothOverflow() : nullptr;
+            if (!smoothClip && !cssClip) continue;
             auto el = cur.try_as<nsm::IMasonElement>();
             auto fe = cur.try_as<mux::FrameworkElement>();
             if (!el || !fe) continue;
             try
             {
                 const auto local = cur.TransformToVisual(nullptr).Inverse().TransformPoint(host);
-                if (mason_cssmask::ClipExcludes(cur, el.Node(), static_cast<float>(fe.ActualWidth()), static_cast<float>(fe.ActualHeight()), local.X, local.Y)) return true;
+                BOOL contains = TRUE;
+                if (smoothClip && SUCCEEDED(smoothClip->FillContainsPoint({ local.X, local.Y },
+                    D2D1::Matrix3x2F::Identity(), D2D1_DEFAULT_FLATTENING_TOLERANCE, &contains)) && !contains) return true;
+                if (cssClip && mason_cssmask::ClipExcludes(cur, el.Node(), static_cast<float>(fe.ActualWidth()), static_cast<float>(fe.ActualHeight()), local.X, local.Y)) return true;
             }
             catch (...)
             {

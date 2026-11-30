@@ -83,7 +83,30 @@ static void set_style(CMason *engine, CMasonNode *node, int8_t display,
   mason_node_mark_dirty(engine, node);
 }
 
+static void check_smooth_corners(void) {
+  const double corners[] = {
+    16, 0, 0.65, 4, 1,
+    12, 4, 0.65, 4, 1,
+    0, 0, 0.65, 4, 1,
+    8, 2, 0.65, 4, 1,
+  };
+  double commands[512];
+  const uintptr_t required = mason_smooth_corners_path(100, 60, corners, 20, NULL, 0);
+  assert(required >= 16 && required % 8 == 0);
+  assert(required <= sizeof(commands) / sizeof(commands[0]));
+  assert(mason_smooth_corners_path(100, 60, corners, 20, commands, required) == required);
+  assert(commands[0] == 0 && commands[required - 8] == 4);
+  bool cubic = false, arc = false;
+  for (uintptr_t i = 0; i < required; i += 8) {
+    cubic |= commands[i] == 2;
+    arc |= commands[i] == 3;
+  }
+  assert(cubic && arc);
+  puts("PASS: smooth corner geometry through the C ABI");
+}
+
 int main(void) {
+  check_smooth_corners();
   CMason *engine = mason_init();
   assert(engine != NULL);
   mason_set_device_scale(engine, 1);

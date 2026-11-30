@@ -6,6 +6,8 @@
 #include "VisualApply.h"
 #include "BufferUtil.h"
 #include "Events.h"
+#include <charconv>
+#include <string_view>
 #include <winrt/Microsoft.UI.Xaml.Automation.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Automation.Peers.h>
@@ -54,6 +56,34 @@ namespace winrt::NativeScript::Mason::implementation
     {
         InvalidateMeasure();
         InvalidateArrange();
+    }
+
+    bool View::SetSmoothCorners(hstring const& values)
+    {
+        mason_shape::SmoothCorners corners{};
+        if (!values.empty())
+        {
+            const auto text = winrt::to_string(values);
+            std::string_view remaining = text;
+            for (size_t i = 0; i < corners.size(); ++i)
+            {
+                const auto comma = remaining.find(',');
+                const auto field = remaining.substr(0, comma);
+                if (field.empty() || (comma == std::string_view::npos) != (i == corners.size() - 1)) return false;
+                const auto end = field.data() + field.size();
+                const auto result = std::from_chars(field.data(), end, corners[i]);
+                if (result.ec != std::errc{} || result.ptr != end) return false;
+                if (comma != std::string_view::npos) remaining.remove_prefix(comma + 1);
+            }
+            if (!mason_smooth_corners_path(0, 0, corners.data(), corners.size(), nullptr, 0)) return false;
+        }
+        if (m_visual.smoothCorners != corners)
+        {
+            m_visual.smoothCorners = corners;
+            m_visual.valid = false;
+            InvalidateArrange();
+        }
+        return true;
     }
 
     void View::SyncStyle(int32_t d0, int32_t d1, int32_t d2, int32_t d3)

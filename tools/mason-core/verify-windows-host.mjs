@@ -36,3 +36,4 @@ assert.deepEqual(runtimeclasses, [
   'Layout', 'Mason', 'MeasureOutput', 'Node', 'RoundedColorBrush', 'Style', 'View',
 ]);
 console.log(`windows-host: winmd exposes the ${runtimeclasses.length} core runtimeclasses, no widget types`);
+assert.match(idl, /\bSetSmoothCorners\s*\(/, 'The WinRT projection must expose View.SetSmoothCorners.');

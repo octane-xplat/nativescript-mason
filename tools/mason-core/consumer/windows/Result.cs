@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml.Controls;
 using Windows.Foundation;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Composition;
 using System.Text;
 using Microsoft.UI.Xaml.Automation.Peers;
 
@@ -15,6 +17,15 @@ public static class Result
     public static void Write(string path, string json) => System.IO.File.WriteAllText(path, json);
 
     private static UIElement Element(long pointer) => UIElement.FromAbi((System.IntPtr)pointer);
+
+    public static string ClipKind(long pointer) =>
+        ElementCompositionPreview.GetElementVisual(Element(pointer)).Clip switch
+        {
+            null => "none",
+            CompositionGeometricClip { Geometry: CompositionPathGeometry } => "path",
+            CompositionGeometricClip { Geometry: CompositionRoundedRectangleGeometry } => "rounded-rectangle",
+            _ => "other",
+        };
 
     public static double[] Box(long pointer, long relative)
     {

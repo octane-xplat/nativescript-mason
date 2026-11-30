@@ -28,4 +28,22 @@ describe('built-in smooth corner transport', () => {
     expect(() => setSmoothCorners({ _view: {} }, 24)).toThrow('does not support');
     expect(() => setSmoothCorners({ _view: { style: { setSmoothCorners: () => false } } }, 24)).toThrow(RangeError);
   });
+  it('uses the WinRT surface method without resolving the XAML Style property', () => {
+    const calls: string[] = [];
+    const native = {
+      get style(): never { throw new Error('Accessed XAML Style'); },
+      SetSmoothCorners(value: string) {
+        expect(this).toBe(native);
+        calls.push(value);
+        return calls.length <= 2;
+      },
+    };
+    const host = { _view: native };
+    const mixed = { topRight: { radius: 12, curve: 'arc' as const }, bottomLeft: 8 };
+    setSmoothCorners(host, mixed);
+    setSmoothCorners(host, null);
+    expect(() => setSmoothCorners(host, -1)).toThrow(RangeError);
+    expect(calls).toEqual([encodeSmoothCorners(mixed).join(','), '']);
+    expect(() => setSmoothCorners(host, 12)).toThrow(RangeError);
+  });
 });

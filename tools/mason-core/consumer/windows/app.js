@@ -93,6 +93,16 @@ Application.run({ create() {
       const resized = await until(() => box(a), (v) => near(v.width, 140) && near(v.height, 90), 'resize geometry');
       const style = dimensions(engine.ReadStyleValues(a._view));
       assert('resize write read round trip', style.widthType === 1 && style.heightType === 1 && style.width === 140 * scale && style.height === 90 * scale, { style, native: resized, scale });
+      const clipKind = () => String(NativeScript.MasonQualification.Result.ClipKind(nativeArg(a._view)));
+      a.style.backgroundColor = '#3366ff'; a.style.borderRadius = 6;
+      core.setSmoothCorners(a, { topLeft: 24, topRight: { radius: 16, curve: 'arc' } });
+      await pause(100);
+      assert('smooth paint leaves visible overflow open', clipKind() === 'none', clipKind());
+      a.style.overflow = 'hidden';
+      await until(clipKind, (kind) => kind === 'path', 'authored smooth overflow clip');
+      assert('invalid native corner update is rejected', a._view.SetSmoothCorners('invalid') === false && clipKind() === 'path', clipKind());
+      core.setSmoothCorners(a, null);
+      await until(clipKind, (kind) => kind === 'rounded-rectangle', 'CSS radius restored at the same size');
       const dynamic = view(50, 30), owner = view(120, 50); root.addChild(dynamic); root.addChild(owner);
       await until(() => box(dynamic), (v) => near(v.width, 50), 'dynamic attachment');
       assert('dynamic ownership', dynamic.parent === root && childIndex(root, dynamic) >= 0, { parent: nativeArg(dynamic._view.Parent), expected: nativeArg(root._view) });

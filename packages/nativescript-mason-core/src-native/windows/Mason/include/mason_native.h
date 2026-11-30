@@ -204,6 +204,13 @@ void *mason_node_get_float_rects(struct CMason *mason,
 struct CMasonBuffer *mason_node_get_float_rects_buffer(struct CMason *mason,
                                                        struct CMasonNode *node);
 
+uintptr_t mason_smooth_corners_path(double width,
+                                    double height,
+                                    const double *corners,
+                                    uintptr_t corners_len,
+                                    double *output,
+                                    uintptr_t output_len);
+
 /**
  * Writes up to `capacity` floats of the container's float exclusions
  * (`[left, top, width, height, side]` margin boxes, see `Mason::get_float_exclusions`)

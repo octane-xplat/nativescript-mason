@@ -151,14 +151,13 @@ export function projectWindowsSource(name) {
             if (text)
             {
                 auto* impl = winrt::get_self<nsm::implementation::Text>(hit.as<nsm::Text>());
-                if (auto inl = impl->InlineElementAt(hit.TransformToVisual(nullptr).Inverse().TransformPoint(point))) return inl;
-                if (!impl->IsAnonymous()) return hit;
+                auto inl = impl->InlineElementAt(hit.TransformToVisual(nullptr).Inverse().TransformPoint(point));
+                if (inl && !IsNone(inl)) return inl;
+                if (!impl->IsAnonymous() && !IsNone(hit)) return hit;
                 continue;
             }
-            return hit;
 `, `            if (!hit.try_as<nsm::IMasonElement>()) continue;
             if (ClippedOut(hit, point)) continue;
-            return hit;
 `, name);
   }
 

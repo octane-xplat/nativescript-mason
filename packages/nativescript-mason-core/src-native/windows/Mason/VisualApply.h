@@ -92,7 +92,7 @@ namespace mason_visual
         const float pw = w * scale;
         const float ph = h * scale;
 
-        mucomp::CompositionBrush maskBrush = mason_mask::RoundedRect(comp, radii, scale);
+        mucomp::CompositionBrush maskBrush = mason_mask::RoundedRect(comp, radii, scale, w, h);
         if (!maskBrush)
         {
             // No Direct2D device: Composition's own (aliased) rendering of the shape.
@@ -309,7 +309,7 @@ namespace mason_visual
         }
         auto comp = mason_deco::CompositorFor(element);
         if (!comp) return;
-        const bool sized = border.Patterned();
+        const bool sized = border.Patterned() || border.radii.IsSmooth();
         struct Key { mason_mask::Border border; float scale; float w; float h; } k{ border, scale, sized ? width : 0.0f, sized ? height : 0.0f };
         const std::string key = mason_mask::KeyOf('k', k);
         if (state.borderSprite && state.borderKey == key)
@@ -424,7 +424,8 @@ namespace mason_visual
             return (off < size) ? static_cast<int8_t>(data[off]) : 0;
         };
 
-        const mason_shape::Radii radii = mason_shape::Read(data, size, width, height);
+        auto radii = mason_shape::Read(data, size, width, height);
+        radii.smooth = state.smoothCorners;
         const bool rounded = radii.Any();
         const uint32_t bg = readU32(BACKGROUND_COLOR);
         const int8_t ovX = readI8(OVERFLOW_X);
@@ -462,7 +463,7 @@ namespace mason_visual
         const bool imageBackground = panel && comp != nullptr && sized && mason_cssmask::HasBackground(element);
         const bool hasBackground = panel && (gradient || imageBackground || AlphaOf(bg) > 0);
         // Masked backgrounds are already rounded; anything else rounds with a clip.
-        const bool needsClip = hasBackground && rounded && sized && !roundGradient && !roundSolid && !imageBackground;
+        const bool needsClip = hasBackground && rounded && sized && !roundGradient && !roundSolid && !imageBackground && !radii.IsSmooth();
         int32_t zIndex = 0;
         if (size >= 314) std::memcpy(&zIndex, data + 310, 4);
         mux::FrameworkElement fe{ nullptr };
@@ -569,7 +570,7 @@ namespace mason_visual
         }
         else if (roundSolid)
         {
-            if (auto shared = SharedRounded(comp, bg, radii, scale))
+            if (auto shared = radii.IsSmooth() ? nullptr : SharedRounded(comp, bg, radii, scale))
             {
                 if (current != shared) panel.Background(shared);
                 state.installed = shared;
@@ -594,15 +595,26 @@ namespace mason_visual
             state.installed = shared;
         }
 
+        state.smoothOverflow = nullptr;
         if (visual)
         {
+            constexpr float kOpen = 1.0e5f;
+            if (comp && overflowClip && !visibleX && !visibleY && radii.IsSmooth())
+            {
+                auto path = mason_shape::Path(mason_shape::Factory(), D2D1::RectF(0.0f, 0.0f, width, height), radii);
+                if (path) state.smoothOverflow = path.as<ID2D1Geometry>();
+            }
             if (overflowClip && comp)
             {
-                constexpr float kOpen = 1.0e5f;
                 mucomp::CompositionGeometry geo{ nullptr };
                 if (!visibleX && !visibleY)
                 {
-                    geo = mason_shape::Geometry(comp, width, height, radii);
+                    if (state.smoothOverflow)
+                    {
+                        auto source = winrt::make<mason_shape::GeometrySource>(state.smoothOverflow);
+                        geo = comp.CreatePathGeometry(mucomp::CompositionPath(source));
+                    }
+                    else geo = mason_shape::Geometry(comp, width, height, radii);
                 }
                 else
                 {

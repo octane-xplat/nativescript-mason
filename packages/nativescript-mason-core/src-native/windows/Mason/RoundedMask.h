@@ -308,6 +308,7 @@ namespace mason_mask
 
     inline mason_shape::Radii DevicePixels(mason_shape::Radii const& radii, float scale)
     {
+        if (radii.IsSmooth()) return radii.Scaled(scale);
         mason_shape::Radii q;
         q.k = radii.k;
         for (int i = 0; i < 4; ++i)
@@ -343,14 +344,21 @@ namespace mason_mask
         return nine;
     }
 
-    inline mucomp::CompositionBrush RoundedRect(mucomp::Compositor const& compositor, mason_shape::Radii const& radii, float scale)
+    inline mucomp::CompositionBrush RoundedRect(mucomp::Compositor const& compositor, mason_shape::Radii const& radii, float scale,
+        float width = 0.0f, float height = 0.0f)
     {
         if (radii.Circular()) return RoundedRect(compositor, radii.x[0], scale);
         auto* device = DeviceFor(compositor);
         if (!device) return nullptr;
         const auto q = DevicePixels(radii, scale);
-        const Insets in = InsetsFor(q);
-        auto brush = PaintedBrush(*device, KeyOf('m', q), in.left + in.right + 2.0f, in.top + in.bottom + 2.0f,
+        const Insets in = q.IsSmooth() ? Insets{} : InsetsFor(q);
+        // Rust fits the curves to the full bounds, including when neighboring corners compete.
+        struct Size { float w, h; };
+        const Size size = q.IsSmooth()
+            ? Size{ std::ceil(width * scale), std::ceil(height * scale) }
+            : Size{ in.left + in.right + 2.0f, in.top + in.bottom + 2.0f };
+        const auto key = KeyOf('m', q) + (q.IsSmooth() ? KeyOf('z', size) : std::string{});
+        auto brush = PaintedBrush(*device, key, size.w, size.h,
             [q](ID2D1DeviceContext* context, float w, float h)
             {
                 winrt::com_ptr<ID2D1Factory> factory;
@@ -361,6 +369,7 @@ namespace mason_mask
                 if (path) context->FillGeometry(path.get(), white.get());
             });
         if (!brush) return nullptr;
+        if (q.IsSmooth()) return brush;
         return NineGrid(compositor, brush, in, scale);
     }
 
@@ -473,8 +482,11 @@ namespace mason_mask
         // Stopping at the inner corner leaves a rounded corner's curve out of both sides' shares.
         auto split = [&](float x, float y, float dirX, float dirY, float insetX, float insetY, int corner) -> D2D1_POINT_2F
         {
-            const float boxX = (std::min)((std::max)(b.radii.x[corner], insetX), w / 2.0f);
-            const float boxY = (std::min)((std::max)(b.radii.y[corner], insetY), h / 2.0f);
+            const float radius = static_cast<float>((std::min)(b.radii.smooth[corner * 5], double((std::max)(w, h))));
+            const float rx = b.radii.IsSmooth() ? radius : b.radii.x[corner];
+            const float ry = b.radii.IsSmooth() ? radius : b.radii.y[corner];
+            const float boxX = (std::min)((std::max)(rx, insetX), w / 2.0f);
+            const float boxY = (std::min)((std::max)(ry, insetY), h / 2.0f);
             const float tx = insetX > 0.0f ? boxX / insetX : INFINITY;
             const float ty = insetY > 0.0f ? boxY / insetY : INFINITY;
             float t = (std::min)(tx, ty);
@@ -523,9 +535,11 @@ namespace mason_mask
         Border px = dips;
         for (int i = 0; i < 4; ++i) px.width[i] = QuarterPixels(dips.width[i] * scale) / 4.0f;
         px.radii = DevicePixels(dips.radii, scale);
-        if (px.Patterned())
+        if (px.Patterned() || px.radii.IsSmooth())
         {
-            struct SizedKey { Border border; float w; float h; } key{ px, std::round(width * scale), std::round(height * scale) };
+            const float w = px.radii.IsSmooth() ? std::ceil(width * scale) : std::round(width * scale);
+            const float h = px.radii.IsSmooth() ? std::ceil(height * scale) : std::round(height * scale);
+            struct SizedKey { Border border; float w; float h; } key{ px, w, h };
             return PaintedBrush(*device, KeyOf('d', key), key.w, key.h,
                 [px](ID2D1DeviceContext* context, float w, float h) { PaintBorder(context, w, h, px); });
         }

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <vector>
 #include <d2d1_1.h>
 #include <windows.graphics.interop.h>
 #include <winrt/Windows.Graphics.h>
@@ -15,20 +16,29 @@ namespace mason_shape
 
     enum Corner : int { TopLeft = 0, TopRight = 1, BottomRight = 2, BottomLeft = 3 };
 
+    using SmoothCorners = std::array<double, 20>;
+
     struct Radii
     {
         std::array<float, 4> x{};
         std::array<float, 4> y{};
         std::array<float, 4> k{ 1.0f, 1.0f, 1.0f, 1.0f };
 
+        SmoothCorners smooth{};
+
+        // A valid configuration always has an exponent >= 2, even for zero radii.
+        bool IsSmooth() const { return smooth[3] >= 2.0; }
+
         bool Any() const
         {
+            if (IsSmooth()) return true;
             for (int i = 0; i < 4; ++i) if (x[i] > 0.0f && y[i] > 0.0f) return true;
             return false;
         }
 
         bool Same() const
         {
+            if (IsSmooth()) return false;
             for (int i = 1; i < 4; ++i) if (x[i] != x[0] || y[i] != y[0]) return false;
             return Round();
         }
@@ -44,7 +54,12 @@ namespace mason_shape
         Radii Scaled(float s) const
         {
             Radii r = *this;
-            for (int i = 0; i < 4; ++i) { r.x[i] *= s; r.y[i] *= s; }
+            for (int i = 0; i < 4; ++i)
+            {
+                r.x[i] *= s;
+                r.y[i] *= s;
+                r.smooth[i * 5] *= s;
+            }
             return r;
         }
 
@@ -60,6 +75,17 @@ namespace mason_shape
             r.y[BottomRight] = (std::max)(0.0f, y[BottomRight] - bottom);
             r.x[BottomLeft] = (std::max)(0.0f, x[BottomLeft] - left);
             r.y[BottomLeft] = (std::max)(0.0f, y[BottomLeft] - bottom);
+            if (IsSmooth())
+            {
+                r.smooth = smooth;
+                const float insets[] = { (std::max)(left, top), (std::max)(right, top),
+                    (std::max)(right, bottom), (std::max)(left, bottom) };
+                for (int i = 0; i < 4; ++i)
+                {
+                    auto& radius = r.smooth[i * 5];
+                    if (radius > 0.0) radius = (std::max)(0.0, radius - insets[i]);
+                }
+            }
             return r;
         }
 
@@ -98,12 +124,52 @@ namespace mason_shape
         return f < 1.0f ? r.Scaled(f) : r;
     }
 
+    inline bool WriteSmoothPath(ID2D1GeometrySink* sink, D2D1_RECT_F rect, SmoothCorners const& corners)
+    {
+        const double width = (std::max)(0.0, double(rect.right) - rect.left);
+        const double height = (std::max)(0.0, double(rect.bottom) - rect.top);
+        std::array<double, 512> buffer;
+        const auto count = mason_smooth_corners_path(width, height, corners.data(), corners.size(), buffer.data(), buffer.size());
+        if (!count) return false;
+        std::vector<double> larger;
+        const double* commands = buffer.data();
+        if (count > buffer.size())
+        {
+            larger.resize(count);
+            if (mason_smooth_corners_path(width, height, corners.data(), corners.size(), larger.data(), count) != count) return false;
+            commands = larger.data();
+        }
+        for (size_t i = 0; i < count; i += 8)
+        {
+            const auto* c = commands + i;
+            auto point = [&](int j) { return D2D1::Point2F(static_cast<float>(rect.left + c[j]), static_cast<float>(rect.top + c[j + 1])); };
+            switch (static_cast<int>(c[0]))
+            {
+            case 0: sink->BeginFigure(point(1), D2D1_FIGURE_BEGIN_FILLED); break;
+            case 1: sink->AddLine(point(1)); break;
+            case 2: sink->AddBezier(D2D1::BezierSegment(point(1), point(3), point(5))); break;
+            case 3:
+                sink->AddArc(D2D1::ArcSegment(point(6), D2D1::SizeF(static_cast<float>(c[3]), static_cast<float>(c[3])), 0.0f,
+                    c[5] < 0.0 ? D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE : D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                    std::abs(c[5]) > 180.0 ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL));
+                break;
+            case 4: sink->EndFigure(D2D1_FIGURE_END_CLOSED); break;
+            }
+        }
+        return true;
+    }
+
     inline winrt::com_ptr<ID2D1PathGeometry> Path(ID2D1Factory* factory, D2D1_RECT_F rect, Radii const& r)
     {
         winrt::com_ptr<ID2D1PathGeometry> path;
         if (!factory || FAILED(factory->CreatePathGeometry(path.put()))) return nullptr;
         winrt::com_ptr<ID2D1GeometrySink> sink;
         if (FAILED(path->Open(sink.put()))) return nullptr;
+        if (r.IsSmooth())
+        {
+            if (!WriteSmoothPath(sink.get(), rect, r.smooth) || FAILED(sink->Close())) return nullptr;
+            return path;
+        }
         const float l = rect.left, t = rect.top, rt = rect.right, b = rect.bottom;
         auto arc = [&](int corner, float x, float y, float rx, float ry)
         {

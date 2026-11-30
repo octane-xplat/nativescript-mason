@@ -17,6 +17,8 @@ namespace winrt::NativeScript::Mason::implementation
         void SyncStyle(int32_t, int32_t, int32_t, int32_t);
 
         void Invalidate();
+        bool SetSmoothCorners(winrt::hstring const& values);
+        ID2D1Geometry* SmoothOverflow() const { return m_visual.smoothOverflow.get(); }
 
         int32_t Role() const noexcept { return m_role; }
         void Role(int32_t value);

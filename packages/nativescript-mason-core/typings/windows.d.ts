@@ -282,6 +282,7 @@ declare namespace NativeScript.Mason {
     readonly Style: Style;
     readonly NodeKind: number;
     Invalidate(): void;
+    SetSmoothCorners(values: string): boolean;
   }
 
 

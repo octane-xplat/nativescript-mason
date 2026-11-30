@@ -128,9 +128,9 @@ namespace mason_shadow
         const float spread = std::abs(s.spread);
         float w = 2.0f * (rmax + spread + reach + std::abs(s.x)) + 1.0f;
         float h = 2.0f * (rmax + spread + reach + std::abs(s.y)) + 1.0f;
-        const float boxW = std::round(boxWidth * scale);
-        const float boxH = std::round(boxHeight * scale);
-        const bool sized = boxW < w || boxH < h;
+        const float boxW = r.IsSmooth() ? std::ceil(boxWidth * scale) : std::round(boxWidth * scale);
+        const float boxH = r.IsSmooth() ? std::ceil(boxHeight * scale) : std::round(boxHeight * scale);
+        const bool sized = r.IsSmooth() || boxW < w || boxH < h;
         if (sized)
         {
             w = boxW;
@@ -147,6 +147,7 @@ namespace mason_shadow
         }
         auto grown = [&](float by)
         {
+            if (r.IsSmooth()) return r.Inset(-by, -by, -by, -by);
             mason_shape::Radii g;
             g.k = r.k;
             for (int i = 0; i < 4; ++i)
@@ -247,6 +248,7 @@ namespace mason_shadow
         std::vector<std::pair<mucomp::SpriteVisual, Painted>> sprites;
         std::string key;
         bool sized{ false };
+        float width{ 0.0f }, height{ 0.0f };
     };
 
     inline void Sync(mux::UIElement const& element, float width, float height, mason_shape::Radii const& radii, float scale, State& state)
@@ -263,13 +265,8 @@ namespace mason_shadow
         if (!comp) return;
         struct Key { mason_shape::Radii r; float scale; } k{ radii, scale };
         std::string key = mason_mask::KeyOf('S', k);
-        if (state.sized)
-        {
-            struct Size { float w; float h; } size{ width, height };
-            key += mason_mask::KeyOf('z', size);
-        }
         for (auto const& s : entry->shadows) key += mason_mask::KeyOf('s', s);
-        if (key != state.key)
+        if (key != state.key || (state.sized && (state.width != width || state.height != height)))
         {
             state.sprites.clear();
             if (!state.layer)
@@ -289,11 +286,8 @@ namespace mason_shadow
                 state.layer.Children().InsertAtBottom(sprite);
                 state.sprites.emplace_back(sprite, p);
             }
-            if (state.sized)
-            {
-                struct Size { float w; float h; } size{ width, height };
-                key += mason_mask::KeyOf('z', size);
-            }
+            state.width = width;
+            state.height = height;
             state.key = std::move(key);
         }
         for (auto& [sprite, p] : state.sprites)

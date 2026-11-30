@@ -7,13 +7,23 @@ export type { SmoothCornerCurve, SmoothCorner, SmoothCorners } from './smooth-co
 export type SmoothCornerSurface = View | Scroll | { readonly _view: unknown };
 
 /** Shape the existing surface; overflow decides descendant clipping. Pass null
- * to restore authored CSS radii. Windows and non-Mason hosts throw explicitly. */
+ * to restore authored CSS radii. Unsupported native hosts throw explicitly. */
 export function setSmoothCorners(surface: SmoothCornerSurface, options: SmoothCorners | null): void {
   type NativeStyle = { setSmoothCorners?: (values: unknown) => boolean };
-  const native = (surface as { readonly _view: unknown })._view as { style?: NativeStyle; getStyle?: () => NativeStyle };
+  const native = (surface as { readonly _view: unknown })._view as {
+    SetSmoothCorners?: (values: string) => boolean;
+    style?: NativeStyle;
+    getStyle?: () => NativeStyle;
+  };
+  if (typeof native?.SetSmoothCorners === 'function') {
+    // A scalar string crosses the Windows projection without array marshaling.
+    const values = options === null ? '' : encodeSmoothCorners(options).join(',');
+    if (!native.SetSmoothCorners(values)) throw new RangeError('The native Mason surface rejected smooth corner settings');
+    return;
+  }
   const style = native?.style ?? native?.getStyle?.();
   if (typeof style?.setSmoothCorners !== 'function') {
-    throw new Error('This Mason native host does not support smooth corners; iOS and Android adapters are required');
+    throw new Error('This Mason native host does not support smooth corners; a compatible native Mason adapter is required');
   }
   const values = options === null ? null : encodeSmoothCorners(options);
   let input: unknown = values;

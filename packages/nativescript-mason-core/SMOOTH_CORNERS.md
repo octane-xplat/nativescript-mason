@@ -1,6 +1,6 @@
 # Built-in smooth corners
 
-Mason's Rust core generates the outline. The iOS and Android border renderers
+Mason's Rust core generates the outline. The iOS, Android and WinUI box painters
 consume the same absolute move, line, cubic, circular-arc and close commands.
 No geometry package, registration step, extra child view or framework renderer
 is required. The existing JavaScript implementation remains the browser reference;
@@ -25,7 +25,7 @@ object defaults omitted corners to zero. Defaults are `curve: 'continuous'`,
 `smoothing: 0.65`, `exponent: 4`, `preserveSmoothing: true`. Curves are
 `continuous`, `squircle`, `superellipse`, `clothoid`, and `arc`. Radius must be
 finite and nonnegative, smoothing must be in `[0,1]`, and exponent must be finite
-and at least 2. Native radii must also fit the platform's finite float range.
+and at least 2. On iOS and Android, radii must fit a float after device scaling.
 Invalid updates fail before replacing the current settings.
 
 Continuous is the fixed Rosenfeld/Apple reference curve. Squircle uses smoothing
@@ -39,19 +39,79 @@ the larger adjacent inset, retaining its curve family.
 The setting shapes the existing background and style-painted borders. Authored
 CSS radii remain stored while smooth corners are active. Normal layout and size
 changes refresh the outline; clearing restores the current CSS values. The helper
-accepts Mason View/Scroll wrappers; native clients can call
-`style.setSmoothCorners(values)` directly and check its boolean result. Values
-are TL, TR, BR, BL, each containing `[radius, curveId, smoothing, exponent,
+accepts Mason View/Scroll wrappers. Native iOS and Android clients can call
+`style.setSmoothCorners(values)` with an array or `null`. On Windows, call
+`NativeScript.Mason.View.SetSmoothCorners(values: string): boolean` on the inner
+Mason panel, including for a Scroll. Pass the 20 numbers as comma-separated
+decimal text in DIPs or an empty string to clear. Each native method returns
+`false` for an invalid update and keeps the previous configuration. Values are
+TL, TR, BR, BL, each containing `[radius, curveId, smoothing, exponent,
 preserveSmoothing]`, with curve IDs 0–4 in the order listed above and preserve 0/1.
 
-Visible overflow leaves descendants unmasked. Hidden overflow uses the matching
-outline through Mason's existing clip owner, composed with CSS masks/clip-paths.
-Clipped-out regions are rejected by native hit testing and element-from-point.
-Outset CSS box shadows stay with Mason's sibling/parent shadow owner, outside the
-content clip; inset and outset shadow geometry use the same outline. No new
-listener, display layer or native pointer needs explicit disposal. Existing
-border-image semantics remain: border images are not shaped like style-painted
-borders. Android elevation outlines are not supplied by this API.
+Visible overflow leaves descendants unmasked. On iOS and Android, hidden
+overflow uses the outline through Mason's clip owner, composed with CSS
+masks and clip-paths. Native hit testing rejects clipped points. The existing
+sibling or parent shadow owner keeps outset CSS shadows outside the content
+clip. Android elevation still uses the platform's separate outline mechanism.
+
+On WinUI, the setting shapes backgrounds, style-painted borders and CSS box
+shadows through the existing Direct2D and Composition painters. Both axes must
+clip for Mason's overflow clip to use the outline. A single clipped axis keeps
+the existing straight clip, and ScrollViewer owns its viewport clip. Mason's
+point and event routing consults the smooth overflow path where Mason installs
+it. Windows retains its existing decoration ownership, so a whole-element
+overflow clip also clips any outset shadow attached to that element. Windows
+uses size-specific surfaces for smooth paint. Border images, custom XAML
+brushes and system focus adorners retain their own paint paths.
+
+## Desktop integration
+
+Windows requires a matching rebuilt `NativeScript.Mason.dll` and
+`NativeScript.Mason.winmd` together with the updated JavaScript helper. Build
+the x64 Rust archive and header with
+`pnpm exec nx run nativescript-mason-core:build.native.desktop` on macOS, then
+run `pnpm exec nx run nativescript-mason-core:verify.host.windows` with the
+Windows SDK and MSVC on Windows. The core consumer workflow uses the
+`@nativescript/windows@0.1.0-alpha.144` preview and targets x64. The archive
+build currently covers x64 Windows. ARM64 needs its own archive, component
+and runtime verification. See [the Windows consumer workflow](../../tools/mason-core/consumer/windows/README.md).
+
+AppKit and GTK clients can call the existing
+`mason_smooth_corners_path(width, height, corners, corners_len, output, output_len)`
+from `mason_native.h` and the matching `mason-c` archive. Use the same 20-double
+corner configuration and consistent units for the radii and box dimensions.
+Pass `NULL, 0` for the output to get the required number of doubles. Allocate
+that many doubles and call again. A short buffer is never partially written.
+A return of zero means invalid input.
+
+Each command occupies eight doubles. The opcode comes first, followed by
+the operands below. Unused slots are zero.
+
+| Opcode | Path command | Operands |
+| --- | --- | --- |
+| 0 | Move | `x, y` |
+| 1 | Line | `x, y` |
+| 2 | Cubic | `x1, y1, x2, y2, x, y` |
+| 3 | Circular arc | `cx, cy, radius, startDegrees, sweepDegrees, x, y` |
+| 4 | Close | |
+
+Commands are absolute in local y-down coordinates with clockwise degrees.
+Translate them to the target box origin and adapt the coordinate direction
+for the host painter. Shadow and elevation consumers can request the same
+outline for their own bounds and adjusted radii. The ABI supplies geometry
+and the host owns paint, clipping, hit testing and native shadow policy.
+
+Xplat's AppKit and GTK pins at `0cdc3c80` predate this symbol. Re-pin the
+matching header, archive and build metadata, then rebuild the native facade.
+On AppKit, feed the generated outline into the existing Core Animation box
+and shadow painters and apply a descendant clip only for authored overflow.
+On GTK, expose the commands in the GObject facade, regenerate the GIR and
+typelib, then feed the outline into the snapshot painter. A direct
+`Gsk.PathBuilder` / snapshot path clip needs GTK and GI bindings with the
+path APIs introduced in GTK 4.14. Snapshot clipping and event picking are
+separate on GTK. Mason's desktop artifact target currently produces arm64
+macOS and x86_64 Linux archives, alongside x64 Windows. Intel AppKit and
+arm64 GTK require target-specific `mason-c` archives.
 
 ## Qualification and boundaries
 
@@ -73,9 +133,10 @@ borders. Android elevation outlines are not supplied by this API.
 - UIKit material effect roots reject this setting: their native effect surface
   needs its own adapter. Text/widgets/foreign controls, Android physical devices, shadow
   raster quality, border-image combinations and complex filters remain unqualified.
-- Windows has Rust/C geometry availability but no WinUI outline adapter. AppKit,
-  GTK and other hosts have no renderer supplied here. The TypeScript helper throws
-  for unsupported native hosts. Downstream UI props remain separate work.
+- Windows transport and desktop C ABI have focused tests. WinUI build and
+  runtime verification need a Windows host. The TypeScript helper throws for
+  hosts without a compatible surface method. AppKit and GTK painter integration
+  belongs in Xplat.
 
 Run native builds under a `goddard-agent resource` reservation. The maintained
 Android corner runner only reuses `elegant-fir-probe`, never creates devices:

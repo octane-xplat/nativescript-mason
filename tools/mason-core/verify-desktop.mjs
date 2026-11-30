@@ -17,6 +17,7 @@ const desktopSurface = [
   'mason_node_mark_dirty', 'mason_node_compute_wh', 'mason_node_layout', 'mason_node_layout_shallow',
   'mason_node_compute_wh_and_layout', 'mason_node_compute_max_content_and_layout',
   'mason_style_set_with_values', 'mason_style_set_box_size',
+  'mason_smooth_corners_path',
 ];
 
 const hash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
