@@ -350,7 +350,7 @@ fn cap_replaced_min_content(output: &mut LayoutOutput, style: &LeafStyle, inputs
     if !style.is_compressible_replaced() {
         return;
     }
-    let zero = |_: *const (), _: f32| 0.0;
+    let zero = |_, _| 0.0;
     let padding_border = (style
         .padding()
         .resolve_or_zero(inputs.parent_size.width, zero)
