@@ -29,7 +29,8 @@ const out = mkdtempSync(resolve(tmpdir(), 'mason-core-winmd-'));
 const run = spawnSync(tool, [`/metadata_dir:${dir}`, `/outdir:${out}`, '/utf8', winmd], { encoding: 'utf8' });
 assert.equal(run.status, 0, `winmdidl failed: ${run.stderr || run.stdout}`);
 const idl = readFileSync(resolve(out, 'NativeScript.Mason.idl'), 'utf8');
-const runtimeclasses = [...idl.matchAll(/runtimeclass\s+(\w+)/g)].map((match) => match[1]).sort();
+// winmdidl can emit both a forward declaration and the full definition.
+const runtimeclasses = [...new Set(Array.from(idl.matchAll(/runtimeclass\s+(\w+)/g), ([, name]) => name))].sort();
 
 assert.deepEqual(runtimeclasses, [
   'Css', 'CssImageResult', 'Diagnostics', 'Event', 'FixedLayer', 'FixedSlot',
