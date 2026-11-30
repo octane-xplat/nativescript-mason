@@ -409,12 +409,20 @@ private final class ScrollTestPan: UIPanGestureRecognizer {
 }
 
 extension CoreLayoutInteropTests {
-  private func suspensionFixture() -> MasonUIView {
+  private func suspensionFixture(contentWidth: Float = 100) -> MasonUIView {
+    let scale = NSCMason.scale
     let view = MasonUIView(mason: mason)
     view.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
     view.isScrollContainer = true
     view.overflowY = .Scroll
-    view.contentSize = CGSize(width: 100, height: 600)
+    if contentWidth > 100 { view.overflowX = .Scroll }
+    view.display = .Block
+    view.setSize(100 * scale, 100 * scale)
+    let content = MasonUIView(mason: mason)
+    content.setSize(contentWidth * scale, 600 * scale)
+    view.addView(content)
+    view.computeWithSize(100 * scale, 100 * scale)
+    view.markRootComputeApplied(100 * scale, 100 * scale)
     return view
   }
 
@@ -443,9 +451,7 @@ extension CoreLayoutInteropTests {
 
   func test_scrollSuspensionStopsMomentumWithoutClampingOverscroll() {
     for y: CGFloat in [-23.375, 100.125, 521.375] {
-      let view = suspensionFixture()
-      view.overflowX = .Scroll
-      view.contentSize.width = 600
+      let view = suspensionFixture(contentWidth: 600)
       view.bounds.origin = CGPoint(x: -13.375, y: y)
       view._scrollPanBegan()
       view._scrollPanEnded(CGPoint(x: 0, y: 600))
@@ -537,11 +543,6 @@ extension CoreLayoutInteropTests {
     let view = suspensionFixture()
     host.addSubview(view)
     let scale = NSCMason.scale
-    view.display = .Block
-    view.setSize(100 * scale, 100 * scale)
-    let content = MasonUIView(mason: mason)
-    content.setSize(100 * scale, 600 * scale)
-    view.addView(content)
     view.computeWithSize(100 * scale, 100 * scale)
     view.markRootComputeApplied(100 * scale, 100 * scale)
     // Exercise queued UIKit layout on an attached, computed viewport as well

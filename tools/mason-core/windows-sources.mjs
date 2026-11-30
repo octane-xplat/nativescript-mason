@@ -159,6 +159,17 @@ export function projectWindowsSource(name) {
 `, `            if (!hit.try_as<nsm::IMasonElement>()) continue;
             if (ClippedOut(hit, point)) continue;
 `, name);
+    text = replaceOnce(text, `            if (auto text = cur.try_as<nsm::Text>())
+            {
+                auto* impl = winrt::get_self<nsm::implementation::Text>(text);
+                if (auto hit = impl->InlineElementAt(e.GetCurrentPoint(text).Position())) { origin = hit; break; }
+                if (!impl->IsAnonymous()) { origin = text; break; }
+            }
+            else if (cur.try_as<nsm::IMasonElement>())
+`, '            if (cur.try_as<nsm::IMasonElement>())\n', name);
+    text = replaceOnce(text, ' || cur.try_as<nsm::Text>()', '', name);
+    text = replaceOnce(text, ' || child.try_as<nsm::Text>()', '', name);
+    text = replaceOnce(text, '(entry && (entry->hooked || entry->pointerHooked)) || element.try_as<nsm::Text>()', 'entry && (entry->hooked || entry->pointerHooked)', name);
   }
 
   if (name === 'Positioning.h') {

@@ -347,13 +347,7 @@ namespace
         IInspectable origin{ nullptr };
         for (auto cur = e.OriginalSource(); cur; cur = ParentOf(cur))
         {
-            if (auto text = cur.try_as<nsm::Text>())
-            {
-                auto* impl = winrt::get_self<nsm::implementation::Text>(text);
-                if (auto hit = impl->InlineElementAt(e.GetCurrentPoint(text).Position())) { origin = hit; break; }
-                if (!impl->IsAnonymous()) { origin = text; break; }
-            }
-            else if (cur.try_as<nsm::IMasonElement>())
+            if (cur.try_as<nsm::IMasonElement>())
             {
                 origin = cur;
                 break;
@@ -453,7 +447,7 @@ namespace
         std::vector<IInspectable> out;
         for (auto cur = element; cur; cur = ParentOf(cur))
         {
-            if (cur.try_as<nsm::IMasonElement>() || cur.try_as<nsm::Text>()) out.push_back(cur);
+            if (cur.try_as<nsm::IMasonElement>()) out.push_back(cur);
         }
         return out;
     }
@@ -730,7 +724,7 @@ namespace
         for (int32_t i = 0; i < count; ++i)
         {
             auto child = mux::Media::VisualTreeHelper::GetChild(element, i);
-            const bool mason = child.try_as<nsm::IMasonElement>() || child.try_as<nsm::Text>();
+            const bool mason = child.try_as<nsm::IMasonElement>();
             if (mason && !IsNone(child)) return true;
             if (HasAutoDescendant(child)) return true;
         }
@@ -775,7 +769,7 @@ namespace
         }
         if (current) return;
         auto* entry = Find(element);
-        if ((entry && (entry->hooked || entry->pointerHooked)) || element.try_as<nsm::Text>())
+        if (entry && (entry->hooked || entry->pointerHooked))
         {
             panel.Background(mux::Media::SolidColorBrush(winrt::Windows::UI::Color{ 0, 0, 0, 0 }));
         }
