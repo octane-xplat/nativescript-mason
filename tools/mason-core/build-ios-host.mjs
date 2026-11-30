@@ -49,7 +49,9 @@ let pbx = restoreStagedIosReferences(readFileSync(resolve(originalProject, 'proj
 // remain for provenance; none participates in a build phase.
 const keep = new Set(iosHostFiles.map((filename) => basename(filename)));
 const fontManagerVersion = JSON.parse(readFileSync(resolve(workspaceRoot, 'packages/nativescript-mason-core/package.json'), 'utf8')).dependencies['@nativescript/font-manager'];
-pbx = replaceOnce(pbx, 'minimumVersion = 1.0.23;', `minimumVersion = ${fontManagerVersion};`);
+const fontManagerMinimum = pbx.match(/(repositoryURL = "https:\/\/github\.com\/NativeScript\/font-manager";\s*requirement = \{\s*kind = upToNextMajorVersion;\s*)minimumVersion = [\d.]+;/);
+if (!fontManagerMinimum) throw new Error('Missing FontManager minimum version in the Xcode project.');
+pbx = replaceOnce(pbx, fontManagerMinimum[0], `${fontManagerMinimum[1]}minimumVersion = ${fontManagerVersion};`);
 if (tests) {
   keep.add('CoreLayoutInteropTests.swift');
   if (signedTests) { keep.add('AppDelegate.swift'); write('MasonDemo/AppDelegate.swift', iosDeviceTestApp); }
