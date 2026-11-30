@@ -18,6 +18,7 @@ namespace NativeScript.Mason
         // normal XAML invalidation path).
         void Invalidate();
 
+
         // Twenty comma-separated doubles, in mason_smooth_corners_path order. Empty clears.
         Boolean SetSmoothCorners(String values);
     }

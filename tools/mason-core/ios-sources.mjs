@@ -86,6 +86,8 @@ export function projectIosSource(name) {
   }
   if (name === 'MasonStyle.swift') {
     source.statement('if node.detailsRole == MasonDetails.summary');
+    source.statement('if changed.contains(.display) {');
+    source.statement('if let input = node.view as? MasonInput, input.interceptDisplayWhileHidden');
     source.statement('if filter.isEmpty != oldValue.isEmpty, let parent');
     source.statement('if changed.contains(StateKeys.display.union');
     const imageUpdates = source.nodes.filter((node) => node.kind === 'if_stmt' && source.lines[node.first].includes('if state.contains(.objectPosition)'));

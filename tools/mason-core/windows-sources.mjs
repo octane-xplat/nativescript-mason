@@ -15,7 +15,7 @@ export const windowsHostFiles = Object.freeze([
   'Node.h', 'Node.cpp', 'Node.idl',
   'MeasureOutput.h', 'MeasureOutput.cpp',
   'Mason.h', 'Mason.cpp', 'Mason.idl', 'MasonEnums.idl',
-  'Invalidation.h', 'LeafCommon.h', 'PanelCore.h', 'LayoutOwnership.h',
+  'Invalidation.h', 'LeafCommon.h', 'PanelCore.h', 'LayoutOwnership.h', 'TextIntrinsic.h',
   'View.h', 'View.cpp', 'View.idl',
   'Event.h', 'Event.cpp', 'Event.idl', 'Events.h', 'Events.cpp',
   'Element.idl',
@@ -91,7 +91,7 @@ const svgTextHelpers = `    // SVG <text> shaping needs only system-font DirectW
 /** Project one full-package source file into its core-host form. */
 export function projectWindowsSource(name) {
   const file = resolve(windowsSourceRoot, name);
-  let text = readFileSync(file, 'utf8');
+  let text = readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 
   if (name === 'View.cpp') {
     text = replaceOnce(text, '#include "Text.h"\n#include "SummaryAutomationPeer.h"\n', '', name);

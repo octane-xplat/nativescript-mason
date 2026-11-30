@@ -111,6 +111,7 @@
     <ClInclude Include="LayoutOwnership.h" />
     <ClInclude Include="LeafCommon.h" />
     <ClInclude Include="PanelCore.h" />
+    <ClInclude Include="TextIntrinsic.h" />
     <ClInclude Include="View.h" />
     <ClInclude Include="Event.h" />
     <ClInclude Include="BufferUtil.h" />

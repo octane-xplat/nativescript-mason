@@ -60,7 +60,7 @@ export function projectAndroidSources() {
         'normalizeInlineRuns', 'runDisplay', 'layoutMatches', 'applyRunPlan', 'fillRun',
         'runForAppend', 'appendToRun', 'attachForRebuild', 'detachForRebuild',
         'onFlowTypeChanged', 'markHasTextDescendant', 'invalidateOnAttach',
-        'mAttributes', 'attributes', 'removeAuthorChild',
+        'mAttributes', 'attributes', 'removeAuthorChild', 'insertAuthorChild', 'replaceAuthorChild',
       ]) source.remove(member, 'Node');
       source.remove('getDefaultAttributes', '');
       for (const member of ['textInvalidationEpoch', 'inAttachWalk', 'bumpTextInvalidationEpoch', 'invalidateDescendantInlineSegments', 'invalidateDescendantTextViewsInner']) source.remove(member, 'Node.Companion');
@@ -124,11 +124,16 @@ export function projectAndroidSources() {
     }`);
       source.branch('node.view is TextContainer', { otherwise: true, expression: true });
       source.branch('node.detailsRole == Details.SUMMARY');
+      source.branch('StateKeys.hasFlag(low, high, StateKeys.DISPLAY)');
+      source.branch('(node.view as? Input)?.interceptDisplayWhileHidden(value) == true');
+      source.branch('flowChanged');
+      source.branch('flowChanged || directionDirty || stateKeys.hasFlag(StateKeys.MAX_SIZE)');
     }
     let text = source.result();
     const replacements = {
       'Mason.kt': [
         ['      refreshTextMetrics()', ''], ['    HTMLParser.refreshViewportStyles(this)', ''],
+        ['    TextEngine.runDeferredClears()\n', ''], ['    TextEngine.forgetPreparedTexts(this)\n', ''],
         // Match syncStyleParts: a foreign leaf's own dirty flag does not
         // invalidate the root's cached flat layout for unchanged constraints.
         ['    node.dirty()\n    view.requestLayout()', '    node.dirty()\n    node.getRootNode()?.computeCacheDirty = true\n    view.requestLayout()'],
@@ -153,6 +158,13 @@ export function projectAndroidSources() {
       'Style.kt': [
         ['        (node.parent?.view as? TextView)?.engine?.invalidateInlineSegments()', ''],
         ['            (node.view as? TextContainer)?.engine?.invalidateInlineSegments()', ''],
+        ['    val firstSync = !isValueInitialized\n', ''],
+        [
+          '    // A first sync counts too: until then display reads as unset, whatever its value.\n' +
+          '    val flowChanged = firstSync || stateKeys.hasFlag(StateKeys.DISPLAY) || stateKeys.hasFlag(StateKeys.DISPLAY_MODE) ||\n' +
+          '      stateKeys.hasFlag(StateKeys.POSITION) || stateKeys.hasFlag(StateKeys.FLOAT)\n',
+          '',
+        ],
       ],
       'ViewUtils.kt': [
         ['if (view is TextView) view.drawGlyphMask(canvas)', 'if (view is MasonBackgroundGlyphProvider) view.drawGlyphMask(canvas)'],
@@ -162,9 +174,6 @@ export function projectAndroidSources() {
     };
     for (const [before, after] of replacements[name] ?? []) text = replaceOnce(text, before, after);
     if (name === 'Element.kt') text = replaceCount(text, '    TextEngine.warmMeasures(node)', '', 2);
-    if (name === 'Style.kt') {
-      text = replaceCount(text, 'node.onFlowTypeChanged(firstSync)', '', 1);
-    }
     if (name === 'NodeHelper.kt') {
       text = replaceCount(text, '        is TextView -> view.node\n', '', 2);
       text = replaceOnce(text, '      is TextView -> view.node\n', '');
