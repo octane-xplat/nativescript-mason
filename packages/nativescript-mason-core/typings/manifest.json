@@ -1,6 +1,6 @@
 {
-  "androidHostSha256": "b3f85a440f7c67dd5971ff17c9700d7d6424085f248a20f31b66f00141c9a762",
-  "iosHostSha256": "0b4c8cdcfdb046ab90ca55676187912ac17c65c1db08ccf5d7df85fd2527f9cf",
+  "androidHostSha256": "3d699791dc31e948edd447532496769153daf3e0772f107ea56456b591ea64e8",
+  "iosHostSha256": "7eda426fdfe513af384a1bc34a157b35292d5321b14ad4a0f322cdffd5b73033",
   "androidGenerator": {
     "sdk": "9.1.1",
     "jarSha256": "93d6ed1a4a09f2a33c09f41a323f1a36e14cbf18842211565083db71ad84ab44",
@@ -18,7 +18,7 @@
   "files": [
     {
       "name": "android.d.ts",
-      "sha256": "8ef557102572b28e96d2350c4cb9cfb38fb3af9a91673d78322aefa1e7215a51"
+      "sha256": "90daefd86b22ed9c8b49df59e1c1a63efe7460aa84ab2d85be8edd28862372b9"
     },
     {
       "name": "android-declarations.d.ts",
@@ -26,7 +26,7 @@
     },
     {
       "name": "objc!MasonCore.d.ts",
-      "sha256": "0e0b66eb805bfe2f0e874ba656ad44f6202349dc73ad90ed1a042d1fda438f43"
+      "sha256": "e42f71c50a37267f6589bca8c11c0a374e0f33cf452485468c770c7577f2b773"
     },
     {
       "name": "objc!FontManager.d.ts",

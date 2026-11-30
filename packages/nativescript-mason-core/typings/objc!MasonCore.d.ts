@@ -598,7 +598,9 @@ declare const enum MasonInputType {
 
 	Week = 18,
 
-	Reset = 19
+	Reset = 19,
+
+	Hidden = 20
 }
 
 declare const enum MasonJustifyContent {
@@ -660,6 +662,29 @@ declare const enum MasonJustifySelf {
 	FlexStart = 5,
 
 	FlexEnd = 6
+}
+
+declare class MasonKeyboardEvent extends MasonEvent {
+
+	static alloc(): MasonKeyboardEvent; // inherited from NSObject
+
+	static new(): MasonKeyboardEvent; // inherited from NSObject
+
+	readonly altKey: boolean;
+
+	readonly ctrlKey: boolean;
+
+	readonly key: string;
+
+	readonly metaKey: boolean;
+
+	readonly repeat: boolean;
+
+	readonly shiftKey: boolean;
+
+	constructor(o: { type: string; key: string; options: MasonEventOptions | null; });
+
+	initWithTypeKeyOptions(type: string, keyName: string, options: MasonEventOptions | null): this;
 }
 
 declare class MasonLayout extends NSObject {
@@ -1723,6 +1748,8 @@ declare class MasonStyle extends NSObject {
 	setDecorationColorWithUi(color: UIColor): void;
 
 	setFlexBasis(value: number, type: number): void;
+
+	setFontSizePercent(percent: number): void;
 
 	setFontStyle(style: MasonFontStyle, slant: number): void;
 

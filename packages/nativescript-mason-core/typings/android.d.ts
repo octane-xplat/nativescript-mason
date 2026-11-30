@@ -4717,7 +4717,7 @@ declare module org {
 					public setMaskBorderMode(this_: globalAndroid.view.View, view: string): void;
 					public getFontFeatureSettings(this_: globalAndroid.view.View): string;
 					public setFontFeatureSettings(this_: globalAndroid.view.View, view: string): void;
-					public compute(node: org.nativescript.mason.masonkit.Node): void;
+					public compute(nested: org.nativescript.mason.masonkit.Node): void;
 					public static getShared(): org.nativescript.mason.masonkit.NodeHelper;
 				}
 			}
@@ -5727,6 +5727,7 @@ declare module org {
 					public setFontVariantLigatures(this_$iv: string): void;
 					public getFontSize(): number;
 					public setFontSize(this_$iv: number): void;
+					public setFontSizePercent(this_$iv: number): void;
 					public getFontWeight(): org.nativescript.fontmanager.FontWeight;
 					public setFontWeight(this_$iv: org.nativescript.fontmanager.FontWeight): void;
 					public getFontStyle(): org.nativescript.fontmanager.FontStyle;
@@ -8236,6 +8237,9 @@ declare module org {
 					public onLayout(changed: boolean, l: number, t: number, r: number, b: number): void;
 					public getMaxScrollAmountVertical(): number;
 					public getMaxScrollAmountHorizontal(): number;
+					public onInitializeAccessibilityNodeInfo(rangeY: globalAndroid.view.accessibility.AccessibilityNodeInfo): void;
+					public onInitializeAccessibilityEvent(rangeY: globalAndroid.view.accessibility.AccessibilityEvent): void;
+					public performAccessibilityAction(rangeX: number, rangeY: globalAndroid.os.Bundle | null): boolean;
 					public onScrollMotionEnded(): void;
 					public dispatchTouchEvent(this_: globalAndroid.view.MotionEvent): boolean;
 					public onDetachedFromWindow(): void;

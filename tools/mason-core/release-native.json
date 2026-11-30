@@ -1,6 +1,6 @@
 {
-  "releaseTag": "core-v1.0.0-beta.14",
+  "releaseTag": "core-v1.0.0-beta.15",
   "asset": "core-native-inputs.tgz",
-  "sha256": "1afd06a0692fc0617b9688e5df9882f094aaa50cca921830e6ae0b0ffa3f4fd6",
-  "sourceCommit": "88b7e052dc6fec367859905ebe227f66d3e20acb"
+  "sha256": "91773672956d0fd91a48cc9b03d232f025d56b329c568b60b9dca0ad1836d9ed",
+  "sourceCommit": "7c8632f71bf38239126e162b9343e9c563a93c5e"
 }

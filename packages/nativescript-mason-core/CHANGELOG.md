@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta.15 — 2026-11-30
+
+- Sync the shared layout engine through upstream commit `b509f5e1`, including
+  Taffy 0.16 and fixes for scroll containers in flex and grid layouts.
+- Add Windows x64 smooth corners for Mason surfaces, including borders,
+  clipping, and shadows.
+- Expose Android scroll actions to accessibility services.
+- Refresh the iOS, Android, and Windows native artifacts.
+
 ## 1.0.0-beta.14 — 2026-11-29
 
 - Paint the first CSS outset shadow on top on Android, matching iOS. Use a

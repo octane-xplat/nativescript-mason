@@ -70,7 +70,14 @@ manifests also bind declarations to the native binary hashes. npm provenance
 identifies the assembling/publishing workflow; it does not establish a
 reproducible native build or additional device qualification.
 
-After building and qualifying native artifacts using the core README:
+Build and qualify the mobile native artifacts using the core README.
+
+If the Windows host or shared Rust engine changed, run
+`gh workflow run rebuild-windows.yml -f package=core` on the source commit.
+Download the `windows-core-x64` artifact from the successful run into
+`packages/nativescript-mason-core/platforms/windows/x64` and commit both files
+with the release. The Windows workflow builds the independent Rust archive and
+verifies the WinRT metadata before uploading the DLL and WINMD.
 
 1. Set the core manifest version and create the native input archive:
 
