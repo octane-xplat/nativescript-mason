@@ -123,7 +123,7 @@ import {
   logicalLonghands,
 } from './properties';
 import { masonLayout } from './display-density';
-import { isMasonView_, isTextChild_, isText_, isPlaceholder_, text_, native_, textNode_, textNodeIndex_, textNodeProxied_, pseudoStyles_, emptyTextNode_, breakRun_, anonymousText_, windowsFontSource_, hostsRuns_, needsAnonymousText_, borderRadiusCorners_, borderSideColors_, eventType_, remapLogicalBoxes_, runMember_, runsInline_, runsSettled_, blockified_, touchAction_, pointerEvents_ } from './symbols';
+import { isMasonView_, isTextChild_, isText_, uaFontScale_, isPlaceholder_, text_, native_, textNode_, textNodeIndex_, textNodeProxied_, pseudoStyles_, emptyTextNode_, breakRun_, anonymousText_, windowsFontSource_, hostsRuns_, needsAnonymousText_, borderRadiusCorners_, borderSideColors_, eventType_, remapLogicalBoxes_, runMember_, runsInline_, runsSettled_, blockified_, touchAction_, pointerEvents_ } from './symbols';
 import { Tree } from './tree';
 import { masonDelegate, masonEngine, removeNativeChild, nativeArg } from './panel-helpers';
 import { TextNode } from './text-node';
@@ -1653,10 +1653,10 @@ export class ViewBase extends CustomLayoutView implements AddChildFromBuilder {
 
   private _edgeChildren(): [any, any] {
     const children = this._children as any[];
-    let first = -1;
-    while (++first < children.length && !hasPseudoClasses(children[first]));
-    let last = children.length;
-    while (--last > first && !hasPseudoClasses(children[last]));
+    let first = 0;
+    while (first < children.length && !hasPseudoClasses(children[first])) first++;
+    let last = children.length - 1;
+    while (last > first && !hasPseudoClasses(children[last])) last--;
     return [children[first], children[last]];
   }
 
@@ -3938,9 +3938,24 @@ export class ViewBase extends CustomLayoutView implements AddChildFromBuilder {
 
   [fontSizeProperty.setNative](value: Length) {
     // @ts-ignore
-    if (this._styleHelper) {
-      //@ts-ignore
-      this._styleHelper.fontSize = value;
+    const helper = this._styleHelper;
+    if (!helper) return;
+    const scale = this[uaFontScale_];
+    if (value == null || (value as unknown) === '') {
+      // Reset: a heading goes back to its em default.
+      if (scale) helper.fontSize = { value: scale, unit: '%' };
+      return;
+    }
+    helper.fontSize = value;
+    const factor = inheritedFontScale(this);
+    if (factor === 1) return;
+    // The helper parsed the value (core passes mason views the raw CSS string).
+    const size = helper.fontSize;
+    if (typeof size === 'number') {
+      helper.fontSize = size * factor;
+    } else if (scale) {
+      // A relative size: the em default already resolves against the parent natively.
+      helper.fontSize = { value: scale, unit: '%' };
     }
   }
 
@@ -4170,6 +4185,23 @@ if (__ANDROID__ || __APPLE__) (ViewBase.prototype as any)._appliesOwnBoxStyle = 
 
 // Native setters only write the style buffer, so css values can reach it as they apply instead of on a replay after load.
 if (__ANDROID__ || __APPLE__) (ViewBase.prototype as any)._eagerNativeSetters = true;
+
+// UA heading font sizes by TextType (h1 to h6), in em of the parent's font size.
+export const UA_FONT_SCALE: Record<number, number> = { 4: 2, 5: 1.5, 6: 1.17, 7: 1, 8: 0.83, 9: 0.67 };
+
+// core's ValueSource.Inherited
+const INHERITED_SOURCE = 1;
+
+// core hands an inherited font size down unchanged, but a heading on the way
+// scales it (2em, 1.5em, ...): multiply in every inheriting heading up to the
+// ancestor that set the size.
+function inheritedFontScale(view: any): number {
+  let scale = 1;
+  for (let v = view; v && v.style?.[fontSizeProperty.sourceKey] === INHERITED_SOURCE; v = v.parent) {
+    scale *= v[uaFontScale_] ?? 1;
+  }
+  return scale;
+}
 
 export class TextBase extends ViewBase {
   textContent: string;
@@ -4523,30 +4555,36 @@ export class CompositionEvent extends Event {
   }
 }
 
-/** DOM KeyboardEvent: dispatched on Windows. */
+/** DOM KeyboardEvent: dispatched on Windows and iOS. */
 export class KeyboardEvent extends Event {
   get key(): string {
-    return this[native_]?.Key ?? '';
+    const native = this[native_];
+    return native?.Key ?? native?.key ?? '';
   }
 
   get repeat(): boolean {
-    return this[native_]?.Repeat ?? false;
+    const native = this[native_];
+    return native?.Repeat ?? native?.repeat ?? false;
   }
 
   get ctrlKey(): boolean {
-    return this[native_]?.CtrlKey ?? false;
+    const native = this[native_];
+    return native?.CtrlKey ?? native?.ctrlKey ?? false;
   }
 
   get shiftKey(): boolean {
-    return this[native_]?.ShiftKey ?? false;
+    const native = this[native_];
+    return native?.ShiftKey ?? native?.shiftKey ?? false;
   }
 
   get altKey(): boolean {
-    return this[native_]?.AltKey ?? false;
+    const native = this[native_];
+    return native?.AltKey ?? native?.altKey ?? false;
   }
 
   get metaKey(): boolean {
-    return this[native_]?.MetaKey ?? false;
+    const native = this[native_];
+    return native?.MetaKey ?? native?.metaKey ?? false;
   }
 }
 

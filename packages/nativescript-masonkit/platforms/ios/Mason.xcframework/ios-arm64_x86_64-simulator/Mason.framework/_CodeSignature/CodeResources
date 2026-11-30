@@ -6,7 +6,7 @@
 	<dict>
 		<key>Headers/Mason-Swift.h</key>
 		<data>
-		69qGUal0R2C9/SjiJ+C4yc7DsAk=
+		wnNmXod1I5v3RJgfhHve7D5/bpM=
 		</data>
 		<key>Headers/Mason.h</key>
 		<data>
@@ -14,59 +14,59 @@
 		</data>
 		<key>Headers/mason_native.h</key>
 		<data>
-		uXS65WTO/xulRsWDgUpsFdb+b38=
+		wFqcSJWUVXSRNN1I5RPSvAybPKk=
 		</data>
 		<key>Info.plist</key>
 		<data>
-		NUIQTvCV8Qv2fxDwCNFRVm4kMlE=
+		YNvrK4oprftmAWd81TQdXO48GGs=
 		</data>
 		<key>Modules/Mason.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo</key>
 		<data>
-		Zx51GNAtD+r032bU50BEQAmXCcY=
+		P6qUyU0ZXBXVOODY8YsRPWjTI3U=
 		</data>
 		<key>Modules/Mason.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo</key>
 		<data>
-		4xdrIH+Z8dLsfB7E72qGLHBZXgY=
+		UbMq+MXuGTt2w/zFfKPI1coPzak=
 		</data>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.abi.json</key>
 		<data>
-		f2JllSEcUJu+CGUlqT+ypYAXiLc=
+		DgHoCzOljO9buDDWzmCh858IhuU=
 		</data>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.private.swiftinterface</key>
 		<data>
-		ZKYcRCOdnXbkz3ctXSPKY+SnV5E=
+		2K+fE0AMGv8QBASK6PVBoi3LDrQ=
 		</data>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.swiftdoc</key>
 		<data>
-		/d+AowWuskMgqNuG1TKMrToCbac=
+		BxSx0Ce7sRHIYCZeybKfWw1f8KI=
 		</data>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.swiftinterface</key>
 		<data>
-		ZKYcRCOdnXbkz3ctXSPKY+SnV5E=
+		2K+fE0AMGv8QBASK6PVBoi3LDrQ=
 		</data>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.swiftmodule</key>
 		<data>
-		73lU5BlibPUQgRb8mmYoGgmMatc=
+		3lgzPLPUU++OH2MJD1aLgIOoL4s=
 		</data>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.abi.json</key>
 		<data>
-		f2JllSEcUJu+CGUlqT+ypYAXiLc=
+		DgHoCzOljO9buDDWzmCh858IhuU=
 		</data>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.private.swiftinterface</key>
 		<data>
-		lciobreJsFjHHX9RraDKz9oVphY=
+		1BbTKL1VW5ZCinxxi+MZG8+342Q=
 		</data>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.swiftdoc</key>
 		<data>
-		nAXTk+JwgojlsJN+5BYLkMNT1ak=
+		rfo3j3DsjEC3RKHpV481PEvieXk=
 		</data>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.swiftinterface</key>
 		<data>
-		lciobreJsFjHHX9RraDKz9oVphY=
+		1BbTKL1VW5ZCinxxi+MZG8+342Q=
 		</data>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.swiftmodule</key>
 		<data>
-		wz/Hhajuw6Y1SEbK9T2hGtNI+zI=
+		Ab8VM7PFLtErwj3UIsM+nehtQys=
 		</data>
 		<key>Modules/module.modulemap</key>
 		<data>
@@ -79,7 +79,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			Nu5k4eCn2L7bJFUzCV8S1O6i0rO104oS9ZamzoNl7yM=
+			q0r6J4jOi0BjfksmsTY4aLO+aqpewkSC8lWgdz1H5t0=
 			</data>
 		</dict>
 		<key>Headers/Mason.h</key>
@@ -93,91 +93,91 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			BN7uQduF2Utg1fK4OSCsSrOLQYbNBVMA1QJziiPn07U=
+			XqT2qhGFAiI3eG532UhXUXIl4dxtnBrvNyBtkX95YU8=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			LZUGwd5DdgniIPA2oJUxzh2/AGdz/pqhFMG9WTb1Npc=
+			CVqBoo/e23HoFyrpi581nv5MdaDu5LwCeBqL8amMXqk=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Llvrid2Svv81M8nCiGEb5ARAHRNfORmKBAERyo1kPuA=
+			UkIx7j+QFga71WdC/0VP55/MXhy4jiG5z9tVsFXSyQ4=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.abi.json</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Ntlo0goqxAE0MXJzGksTvJW3YP1YaU6wV2p+ThYSOZc=
+			r7eTl9UV+WOaXY19MasdTkafOrk8gGgitNtus8A1Fgo=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.private.swiftinterface</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			RYHhqHEkNmjgR3XgAI8EwODXEqoB5KVJNaWvVjtJy+M=
+			mJbxRAO7TdP/Uxk4BaImCVqBPyc2dPQXLPq1K2mGz6s=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.swiftdoc</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Q2pAnP7szTYSaTwIQ7ZQcCW0wy6krYe3vnxflQ4PWto=
+			VpZGYHYJsln40sMkH+xGtFD2YVcA1x3wKE6Qix//NpQ=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.swiftinterface</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			RYHhqHEkNmjgR3XgAI8EwODXEqoB5KVJNaWvVjtJy+M=
+			mJbxRAO7TdP/Uxk4BaImCVqBPyc2dPQXLPq1K2mGz6s=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/arm64-apple-ios-simulator.swiftmodule</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			CGit+s+ZnCB/+MxTDFdhsaFXfanY7wYaTR13hgQAF9A=
+			pTSfgvfw9YtptFWK8EhGgZGZdxhYakxHEj6R4Aq2pdU=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.abi.json</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Ntlo0goqxAE0MXJzGksTvJW3YP1YaU6wV2p+ThYSOZc=
+			r7eTl9UV+WOaXY19MasdTkafOrk8gGgitNtus8A1Fgo=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.private.swiftinterface</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			zV7/1yAr1QUfZfXLG8DP+sOmb/1Or96Xgvsi6bNPw9s=
+			XpkUcsl7qJa0xvGT7OVT10IRGQSknzz3CfRxb6kapAI=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.swiftdoc</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			7mxXe8pSoXEB+uZOSUFNuZEdyekg493C0sGDnNUkOYY=
+			JO7wKLafTzNq8XFE6XVK4yCzOBdul/toTqvaJ7RLFfw=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.swiftinterface</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			zV7/1yAr1QUfZfXLG8DP+sOmb/1Or96Xgvsi6bNPw9s=
+			XpkUcsl7qJa0xvGT7OVT10IRGQSknzz3CfRxb6kapAI=
 			</data>
 		</dict>
 		<key>Modules/Mason.swiftmodule/x86_64-apple-ios-simulator.swiftmodule</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			dBDn8oCJd8xj+wajctIetMm4qu3+/YClPIsOiafpxUY=
+			yaCknFTLjR2sFPR5QE/o/eYMUolx3OO6JePatjuxhA8=
 			</data>
 		</dict>
 		<key>Modules/module.modulemap</key>

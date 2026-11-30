@@ -224,6 +224,11 @@ open class TextView @JvmOverloads constructor(
     cachedStaticLayoutMaxWidth = -1
   }
 
+  internal fun clearCachedStaticLayouts() {
+    clearCachedStaticLayout()
+    floatAwareStaticLayout = null
+  }
+
   private fun cachedStaticLayoutFits(contentWidth: Int): Boolean =
     contentWidth in cachedStaticLayoutMinWidth..cachedStaticLayoutMaxWidth
 
@@ -1041,9 +1046,11 @@ open class TextView @JvmOverloads constructor(
     // MasonText.swift's equivalent call.
     val density = node.mason.displayMetrics(this).density
     // ua = [fontSize, marginTop, marginBottom, marginLeft, marginRight], set as `margin-block` and
-    // `margin-inline` so vertical text gets them on its left and right.
+    // `margin-inline` so vertical text gets them on its left and right. The block ones are em of
+    // the element's own font size.
     val uaMargin = { ua: FloatArray ->
-      node.style.setLogicalMargin(ua[1] * density, ua[4] * density, ua[2] * density, ua[3] * density)
+      val em = if (ua[0] > 0f) ua[0] else 16f
+      node.style.setLogicalMargin(ua[1] / em * density, ua[4] * density, ua[2] / em * density, ua[3] * density, blockEm = true)
     }
 
     setPadding(0, 0, 0, 0)
@@ -1066,7 +1073,7 @@ open class TextView @JvmOverloads constructor(
           node.style.display = Display.Block
           style.fontWeight = FontWeight.Bold
           val ua = Mason.nativeUaDefaultForTag("h1") // fontSize 2em, margin 0.67em
-          fontSize = ua[0]
+          style.setFontSizePercent(ua[0] / 16f * 100f) // em: follows the parent
           uaMargin(ua)
         }
 
@@ -1074,7 +1081,7 @@ open class TextView @JvmOverloads constructor(
           node.style.display = Display.Block
           style.fontWeight = FontWeight.Bold
           val ua = Mason.nativeUaDefaultForTag("h2") // fontSize 1.5em, margin 0.83em
-          fontSize = ua[0]
+          style.setFontSizePercent(ua[0] / 16f * 100f) // em: follows the parent
           uaMargin(ua)
         }
 
@@ -1082,7 +1089,7 @@ open class TextView @JvmOverloads constructor(
           node.style.display = Display.Block
           style.fontWeight = FontWeight.Bold
           val ua = Mason.nativeUaDefaultForTag("h3") // fontSize 1.17em ≈ 18.72, margin 1em
-          fontSize = ua[0]
+          style.setFontSizePercent(ua[0] / 16f * 100f) // em: follows the parent
           uaMargin(ua)
         }
 
@@ -1090,7 +1097,7 @@ open class TextView @JvmOverloads constructor(
           node.style.display = Display.Block
           style.fontWeight = FontWeight.Bold
           val ua = Mason.nativeUaDefaultForTag("h4") // fontSize 1em (16), margin 1.33em
-          fontSize = ua[0]
+          style.setFontSizePercent(ua[0] / 16f * 100f) // em: follows the parent
           uaMargin(ua)
         }
 
@@ -1098,7 +1105,7 @@ open class TextView @JvmOverloads constructor(
           node.style.display = Display.Block
           style.fontWeight = FontWeight.Bold
           val ua = Mason.nativeUaDefaultForTag("h5") // fontSize 0.83em ≈ 13.28, margin 1.67em
-          fontSize = ua[0]
+          style.setFontSizePercent(ua[0] / 16f * 100f) // em: follows the parent
           uaMargin(ua)
         }
 
@@ -1106,7 +1113,7 @@ open class TextView @JvmOverloads constructor(
           node.style.display = Display.Block
           style.fontWeight = FontWeight.Bold
           val ua = Mason.nativeUaDefaultForTag("h6") // fontSize 0.67em ≈ 10.72, margin 2.33em
-          fontSize = ua[0]
+          style.setFontSizePercent(ua[0] / 16f * 100f) // em: follows the parent
           uaMargin(ua)
         }
 
@@ -1181,7 +1188,7 @@ open class TextView @JvmOverloads constructor(
 
     textPaint.textSize = TypedValue.applyDimension(
       TypedValue.COMPLEX_UNIT_SP,
-      fontSize,
+      style.resolvedFontSize,
       node.mason.displayMetrics(this)
     )
 

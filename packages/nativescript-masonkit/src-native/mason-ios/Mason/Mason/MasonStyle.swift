@@ -941,11 +941,12 @@ public class MasonStyle: NSObject {
 
   /// Margins as logical sides, in device px, so a vertical box gets them on its block axis:
   /// a block text element's UA margins (`margin-block`, `margin-inline`).
-  internal func setLogicalMargin(blockStart: Float, inlineEnd: Float, blockEnd: Float, inlineStart: Float) {
+  internal func setLogicalMargin(blockStart: Float, inlineEnd: Float, blockEnd: Float, inlineStart: Float, blockEm: Bool = false) {
     prepareMut()
     for (slot, value) in [blockStart, inlineEnd, blockEnd, inlineStart].enumerated() {
       setUInt8(StyleKeys.MARGIN_ORDER + 4 + slot, nextLogicalStamp())
-      setInt8(StyleKeys.MARGIN_BLOCK_START_TYPE + slot, 1)
+      // Type 3: em of the element's own font size (times the scale), resolved at layout.
+      setInt8(StyleKeys.MARGIN_BLOCK_START_TYPE + slot, blockEm && slot % 2 == 0 ? 3 : 1)
       setFloat(StyleKeys.MARGIN_BLOCK_START_VALUE + slot * 4, value)
     }
     setStateFromHalves(StateKeys.margin.low, StateKeys.margin.high)
@@ -2183,6 +2184,22 @@ public class MasonStyle: NSObject {
       syncFontMetrics()
     }
   }
+
+  /// Font size as a percentage of the parent's (`1.5em` is 150).
+  public func setFontSizePercent(_ percent: Float) {
+    prepareMut()
+    setFloat(StyleKeys.FONT_SIZE, percent)
+    setUInt8(StyleKeys.FONT_SIZE_TYPE, 1)
+    setUInt8(StyleKeys.FONT_SIZE_STATE, StyleState.SET)
+
+    if(inBatch){
+      setOrAppendState(StateKeys.fontSize)
+    }else {
+      notifyTextStyleChanged(StateKeys.fontSize)
+    }
+
+    syncFontMetrics()
+  }
   
   public func setFontStyle(_ style: FontStyle, _ slant: Int32){
     prepareMut()
@@ -2595,7 +2612,7 @@ public class MasonStyle: NSObject {
       if getUInt8(StyleKeys.VISIBILITY) == MasonStyle.visibilityCollapse { return .None }
       let mode = DisplayMode(rawValue: getInt8(StyleKeys.DISPLAY_MODE))!
       switch mode {
-      case .None:
+      case .None, .ListItem:
         return Display(rawValue: getInt8(StyleKeys.DISPLAY))!
       case .Inline:
         return .Inline
@@ -2613,6 +2630,9 @@ public class MasonStyle: NSObject {
       }
     }
     set {
+      if let input = node.view as? MasonInput, input.interceptDisplayWhileHidden(newValue) {
+        return
+      }
       var displayMode = DisplayMode.None
       var value: Int8
       switch (newValue){

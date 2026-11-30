@@ -1366,6 +1366,7 @@ extension MasonNode {
       return
     }
     if let removedView = removed.view { detachViewQuietly(removedView) }
+    MasonPositioning.subtreeDetached(removed)
     if let parentPtr = layoutParent?.nativePtr, let childPtr = removed.nativePtr,
        let ref = mason_node_remove_child(mason.nativePtr, parentPtr, childPtr) {
       mason_node_destroy(ref)

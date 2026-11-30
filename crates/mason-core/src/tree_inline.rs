@@ -1610,14 +1610,14 @@ impl Tree {
             if let Some(child) = self.nodes_mut().get_mut(child_id) {
                 child.unrounded_layout.location = Point::zero();
                 child.unrounded_layout.size = Size::ZERO;
-                child.unrounded_layout.scrollable_overflow_rect = taffy::Rect::ZERO;
+                child.unrounded_layout.scrollable_overflow_rect = taffy::ScrollableOverflow::ZERO;
                 child.unrounded_layout.padding = taffy::Rect::zero();
                 child.unrounded_layout.border = taffy::Rect::zero();
             }
 
             return LayoutOutput {
                 size: Size::ZERO,
-                scrollable_overflow_rect: taffy::Rect::ZERO,
+                scrollable_overflow_rect: taffy::ScrollableOverflow::ZERO,
                 baselines: taffy::Baselines::NONE,
                 top_margin: taffy::CollapsibleMarginSet::ZERO,
                 bottom_margin: taffy::CollapsibleMarginSet::ZERO,
@@ -1651,7 +1651,9 @@ impl Tree {
                 DisplayMode::Inline
             );
 
-            let mut adjusted_style = crate::tree::leaf_layout_style(self.nodes()[child_id].style());
+            let em_basis = self.inner().margin_em_basis(child_id);
+            let mut adjusted_style =
+                crate::tree::leaf_layout_style(self.nodes()[child_id].style(), em_basis);
             if is_inline {
                 let mut size = adjusted_style.size();
                 if !size.width.is_auto() && size.width.value() == 0.0 {
@@ -1771,7 +1773,9 @@ impl Tree {
                 inputs
             };
 
-            let mut adjusted_style = crate::tree::leaf_layout_style(self.nodes()[child_id].style());
+            let em_basis = self.inner().margin_em_basis(child_id);
+            let mut adjusted_style =
+                crate::tree::leaf_layout_style(self.nodes()[child_id].style(), em_basis);
 
             if is_inline {
                 let mut size = adjusted_style.size();
@@ -2136,7 +2140,7 @@ impl Tree {
         let stretched_width = if child_width_auto {
             if let AvailableSpace::Definite(avail) = available_width {
                 let child_margin = child_style
-                    .get_margin()
+                    .get_margin_em(self.inner().margin_em_basis(child_id))
                     .resolve_or_zero(Size::NONE, |_v, _b| 0.0);
                 let w = (avail - child_margin.left - child_margin.right).max(0.0);
                 Some(w)
@@ -2186,8 +2190,9 @@ impl Tree {
                     | crate::style::Overflow::Auto
                     | crate::style::Overflow::Hidden
             );
-            if !is_scroll_container && layout.scrollable_overflow_rect.right > value {
-                layout.scrollable_overflow_rect.right = value;
+            if !is_scroll_container && layout.scrollable_overflow_rect.right() > value {
+                layout.scrollable_overflow_rect =
+                    crate::overflow_with_right(layout.scrollable_overflow_rect, value);
             }
         }
 
@@ -2229,10 +2234,11 @@ impl Tree {
         bool,
         bool,
     ) {
+        let em_basis = self.inner().margin_em_basis(child_id);
         let node = &self.nodes()[child_id];
         let margin = node
             .style()
-            .get_margin()
+            .get_margin_em(em_basis)
             .resolve_or_zero(Size::NONE, |_v, _b| 0.0);
         let size = node.unrounded_layout.size;
         let is_block = self.is_block_level(child_id);
@@ -2303,7 +2309,9 @@ impl Tree {
                     |_v, _b| 0.0,
                 )
                 .maybe_clamp(child_min_size, child_max_size);
-            let child_margin = child_style.get_margin().resolve_or_zero(
+            let child_margin = child_style
+                .get_margin_em(self.inner().margin_em_basis(child_id))
+                .resolve_or_zero(
                 Size {
                     width: Some(cb_width),
                     height: Some(cb_height),
@@ -2603,7 +2611,8 @@ impl Tree {
             let is_inline = matches!(style.display_mode(), DisplayMode::Inline);
             let _is_block = matches!(style.get_display(), Display::Block);
 
-            let mut adjusted_style = crate::tree::leaf_layout_style(&style);
+            let mut adjusted_style =
+                crate::tree::leaf_layout_style(&style, self.inner().margin_em_basis(id));
             if is_inline {
                 let mut size = adjusted_style.size();
                 if !size.width.is_auto() && size.width.value() == 0.0 {
@@ -2854,16 +2863,14 @@ impl Tree {
                 let visible_content_width = (ret.size.width - pb.left - pb.right).max(0.0);
                 let visible_content_height = (ret.size.height - pb.top - pb.bottom).max(0.0);
 
-                ret.scrollable_overflow_rect.right = ret
-                    .scrollable_overflow_rect
-                    .right
-                    .max(visible_content_width)
-                    .max(ifc_width);
-                ret.scrollable_overflow_rect.bottom = ret
-                    .scrollable_overflow_rect
-                    .bottom
-                    .max(visible_content_height)
-                    .max(ifc_height);
+                ret.scrollable_overflow_rect = crate::overflow_with_right(
+                    ret.scrollable_overflow_rect,
+                    ret.scrollable_overflow_rect.right().max(visible_content_width).max(ifc_width),
+                );
+                ret.scrollable_overflow_rect = crate::overflow_with_bottom(
+                    ret.scrollable_overflow_rect,
+                    ret.scrollable_overflow_rect.bottom().max(visible_content_height).max(ifc_height),
+                );
 
                 // If the parent is a list, native list containers (ListView)
                 // may position items themselves. In that case, avoid
