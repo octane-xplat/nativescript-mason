@@ -2,12 +2,19 @@ name: Rebuild Windows release binaries
 
 on:
   workflow_dispatch:
+    inputs:
+      package:
+        description: Package whose Windows binaries to rebuild
+        type: choice
+        options: [masonkit, core]
+        default: masonkit
 
 permissions:
   contents: read
 
 jobs:
   rust-tests:
+    if: inputs.package == 'masonkit'
     runs-on: windows-2025
     env:
       CARGO_PROFILE_TEST_OPT_LEVEL: '1'
@@ -22,6 +29,7 @@ jobs:
         run: cargo test -p mason-core -p mason-c --all-targets
 
   windows:
+    if: inputs.package == 'masonkit'
     runs-on: windows-2025
     strategy:
       fail-fast: false
@@ -42,4 +50,39 @@ jobs:
         with:
           name: windows-${{ matrix.platform }}
           path: packages/nativescript-masonkit/platforms/windows/${{ matrix.platform }}/*
+          if-no-files-found: error
+
+  windows-core:
+    if: inputs.package == 'core'
+    runs-on: windows-2025
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-core-x64
+      - name: Build the independent core engine archive
+        shell: pwsh
+        run: |
+          cargo rustc -p mason-c --lib --release --target x86_64-pc-windows-msvc --crate-type staticlib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dest = 'dist/native/mason-core/desktop/x86_64-pc-windows-msvc'
+          New-Item -ItemType Directory -Force -Path "$dest/include" | Out-Null
+          Copy-Item target/x86_64-pc-windows-msvc/release/mason_c.lib "$dest/MasonCore.lib"
+          Copy-Item packages/nativescript-masonkit/src-native/mason-ios/Mason/Mason/include/mason_native.h "$dest/include/"
+      - name: Build and verify the core WinRT host
+        run: |
+          node tools/mason-core/build-windows-host.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tools/mason-core/verify-windows-host.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-core-x64
+          path: packages/nativescript-mason-core/platforms/windows/x64/*
           if-no-files-found: error

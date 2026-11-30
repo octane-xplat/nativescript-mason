@@ -31,7 +31,7 @@ function vswhere() {
 }
 
 function findTool(query) {
-  const out = spawnSync(vswhere(), ['-latest', '-requires', 'Microsoft.Component.MSBuild', '-find', query], { encoding: 'utf8' });
+  const out = spawnSync(vswhere(), ['-latest', '-products', '*', '-requires', 'Microsoft.Component.MSBuild', '-find', query], { encoding: 'utf8' });
   const found = out.stdout.trim().split(/\r?\n/)[0];
   if (!out.status && found) return found;
   return null;
@@ -41,10 +41,11 @@ const msbuild = findTool('MSBuild\\**\\Bin\\MSBuild.exe');
 if (!msbuild) throw new Error('MSBuild.exe not found via vswhere.');
 
 const project = resolve(coreMasonDir, 'NativeScript.Mason.vcxproj');
-const build = spawnSync(msbuild, [project, `/p:Configuration=${config}`, `/p:Platform=${platform}`, '/m', '/nologo', '/verbosity:minimal'], { stdio: 'inherit' });
-if (build.status) throw new Error(`MSBuild failed (${build.status}).`);
-
 const outDir = resolve(coreMasonDir, `${platform}/${config}`);
+const build = spawnSync(msbuild, [project, '/restore', `/p:Configuration=${config}`, `/p:Platform=${platform}`, `/p:OutDir=${outDir}\\`, '/m', '/nologo', '/verbosity:minimal'], { stdio: 'inherit' });
+if (build.error) throw build.error;
+if (build.status !== 0) throw new Error(`MSBuild failed (${build.status ?? build.signal}).`);
+
 const dll = resolve(outDir, 'NativeScript.Mason.dll');
 const winmd = resolve(outDir, 'NativeScript.Mason.winmd');
 if (!existsSync(dll) || !existsSync(winmd)) throw new Error(`Build outputs missing in ${outDir}: ${readdirSync(outDir).join(', ')}`);
