@@ -724,8 +724,7 @@ namespace
         for (int32_t i = 0; i < count; ++i)
         {
             auto child = mux::Media::VisualTreeHelper::GetChild(element, i);
-            const bool mason = child.try_as<nsm::IMasonElement>();
-            if (mason && !IsNone(child)) return true;
+            if (child.try_as<nsm::IMasonElement>() && !IsNone(child)) return true;
             if (HasAutoDescendant(child)) return true;
         }
         return false;

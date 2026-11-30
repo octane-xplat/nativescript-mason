@@ -168,7 +168,9 @@ export function projectWindowsSource(name) {
             else if (cur.try_as<nsm::IMasonElement>())
 `, '            if (cur.try_as<nsm::IMasonElement>())\n', name);
     text = replaceOnce(text, ' || cur.try_as<nsm::Text>()', '', name);
-    text = replaceOnce(text, ' || child.try_as<nsm::Text>()', '', name);
+    text = replaceOnce(text, `            const bool mason = child.try_as<nsm::IMasonElement>() || child.try_as<nsm::Text>();
+            if (mason && !IsNone(child)) return true;
+`, '            if (child.try_as<nsm::IMasonElement>() && !IsNone(child)) return true;\n', name);
     text = replaceOnce(text, '(entry && (entry->hooked || entry->pointerHooked)) || element.try_as<nsm::Text>()', 'entry && (entry->hooked || entry->pointerHooked)', name);
   }
 
